@@ -1,65 +1,50 @@
 {
   "map": {
-    "intercept": -0.11641724274525553,
-    "coef_pos": 0.05328198058657416,
-    "coef_neg": 0.15866826471582068,
-    "coef_rel_pos": 0.14232111278227505,
-    "coef_rel_neg": -0.12790164732341056
+    "intercept": -0.08290718561835377,
+    "coef_pos": -0.017540579819767244,
+    "coef_neg": 0.0583576798321501,
+    "coef_rel_pos": 0.12818333452672087,
+    "coef_rel_neg": 0.03406098974436379
   },
-  "fitted_on": 8023,
-  "fitted_at": "2026-10-31",
+  "fitted_on": 30105,
+  "fitted_at": "2026-12-01",
   "date_range": [
     "2026-10-20",
-    "2026-10-31"
+    "2026-11-30"
   ],
   "source": "live graded edge rows",
   "metrics": {
-    "validation_rows": 2703,
-    "validation_from": "2026-10-28",
-    "validation_log_loss_shipped": 0.6924,
-    "validation_log_loss_live": 0.689,
+    "validation_rows": 9071,
+    "validation_from": "2026-11-19",
+    "validation_log_loss_shipped": 0.6939,
+    "validation_log_loss_live": 0.6934,
     "validation_picks_live": {
       "over": {
-        "hits": 8,
-        "n": 18,
-        "hit_rate": 0.444
+        "hits": 0,
+        "n": 0,
+        "hit_rate": null
       },
       "under": {
-        "hits": 107,
-        "n": 158,
-        "hit_rate": 0.677
+        "hits": 116,
+        "n": 223,
+        "hit_rate": 0.52
       }
     },
     "in_sample_buckets": {
-      "30-35": {
-        "n": 32,
-        "stated_over": 0.333,
-        "actual_over": 0.375
-      },
-      "35-40": {
-        "n": 158,
-        "stated_over": 0.384,
-        "actual_over": 0.424
-      },
       "40-45": {
-        "n": 858,
-        "stated_over": 0.432,
-        "actual_over": 0.416
+        "n": 615,
+        "stated_over": 0.438,
+        "actual_over": 0.459
       },
       "45-50": {
-        "n": 6338,
-        "stated_over": 0.479,
-        "actual_over": 0.481
+        "n": 29145,
+        "stated_over": 0.477,
+        "actual_over": 0.476
       },
       "50-55": {
-        "n": 615,
-        "stated_over": 0.509,
-        "actual_over": 0.496
-      },
-      "55-60": {
-        "n": 19,
-        "stated_over": 0.554,
-        "actual_over": 0.474
+        "n": 343,
+        "stated_over": 0.521,
+        "actual_over": 0.499
       }
     },
     "in_sample_picks": {
@@ -69,9 +54,9 @@
         "hit_rate": null
       },
       "under": {
-        "hits": 441,
-        "n": 714,
-        "hit_rate": 0.618
+        "hits": 141,
+        "n": 268,
+        "hit_rate": 0.526
       }
     }
   }
