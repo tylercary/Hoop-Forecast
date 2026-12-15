@@ -1,11 +1,11 @@
 {
   "model": "edge",
   "target": "actual - line",
-  "trained_at": "2026-10-19",
-  "rows": 29697,
+  "trained_at": "2026-12-15",
+  "rows": 39222,
   "date_range": [
-    "2026-03-11",
-    "2026-06-13"
+    "2026-10-18",
+    "2026-12-15"
   ],
   "feature_names": [
     "ast_avg_10",
@@ -16,6 +16,15 @@
     "ast_momentum",
     "ast_std_10",
     "ast_volatility",
+    "cur_season_ast_avg",
+    "cur_season_games",
+    "cur_season_min_avg",
+    "cur_season_pts_avg",
+    "cur_season_reb_avg",
+    "cur_season_share_10",
+    "cur_season_stat_avg",
+    "cur_season_stat_minus_line",
+    "cur_season_threes_avg",
     "days_rest",
     "fg3a_avg_10",
     "fga_avg_10",
@@ -31,6 +40,7 @@
     "min_avg_10",
     "min_avg_3",
     "min_avg_5",
+    "min_delta_season",
     "min_std_10",
     "min_trend",
     "opp_ast_allowed_rel",
@@ -50,6 +60,7 @@
     "pra_avg_10",
     "pra_avg_3",
     "pra_avg_5",
+    "prev_season_min_avg",
     "prop_assists",
     "prop_pa",
     "prop_points",
@@ -115,19 +126,25 @@
     "win_streak"
   ],
   "context_families": [
-    "opponent"
+    "opponent",
+    "season"
   ],
   "untrained_features": [],
   "feature_coverage": {
-    "opp_ast_allowed_rel": 0.9909418459777082,
-    "opp_def_rating_rel": 0.9909418459777082,
-    "opp_fg3m_allowed_rel": 0.9909418459777082,
-    "opp_games_n": 0.9909418459777082,
-    "opp_pace_rel": 0.9909418459777082,
-    "opp_pts_allowed_rel": 0.9909418459777082,
-    "opp_reb_allowed_rel": 0.9909418459777082,
-    "opp_stat_allowed_rel": 0.9909418459777082
+    "cur_season_ast_avg": 0.9565294987507011,
+    "cur_season_games": 0.9984957421855082,
+    "cur_season_min_avg": 0.9565294987507011,
+    "cur_season_pts_avg": 0.9565294987507011,
+    "cur_season_reb_avg": 0.9565294987507011,
+    "cur_season_share_10": 0.9984957421855082,
+    "cur_season_stat_avg": 0.9565294987507011,
+    "cur_season_stat_minus_line": 0.9565294987507011,
+    "cur_season_threes_avg": 0.9565294987507011,
+    "min_delta_season": 0.9084187445821222,
+    "prev_season_min_avg": 0.9503849880169293
   },
+  "live_weight": 3.0,
+  "live_rows": 39222,
   "xgb_params": {
     "objective": "reg:squarederror",
     "max_depth": 4,
@@ -140,175 +157,484 @@
   },
   "n_rounds": 400,
   "probability_map": {
-    "intercept": 0.012591847568683026,
-    "coef_residual": 0.21543052989165712,
-    "coef_residual_over_line": -0.10329855215103234
+    "intercept": -0.043542189496874856,
+    "coef_residual": 0.029000531451527718,
+    "coef_residual_over_line": -0.02602111497370875
   },
   "metrics": {
-    "test_rows": 6229,
-    "test_from": "2026-04-26",
-    "mae_line": 3.73535077861615,
-    "mae_model": 3.7045990243535765,
-    "sign_accuracy": 0.5382886498635415,
+    "test_rows": 8441,
+    "test_from": "2026-12-01",
+    "mae_line": 3.7633574221063855,
+    "mae_model": 3.816355923785023,
+    "sign_accuracy": 0.5023101528254946,
+    "log_loss": 0.6929215782745375,
+    "brier": 0.2498872261970154,
     "by_min_abs_residual": {
       "0.0": {
-        "n": 6229,
-        "sign_accuracy": 0.5382886498635415
+        "n": 8441,
+        "sign_accuracy": 0.5023101528254946
       },
       "0.5": {
-        "n": 3683,
-        "sign_accuracy": 0.5604127070323106
+        "n": 3740,
+        "sign_accuracy": 0.5032085561497326
       },
       "1.0": {
-        "n": 1921,
-        "sign_accuracy": 0.5965642894325872
+        "n": 1237,
+        "sign_accuracy": 0.5044462409054163
       },
       "1.5": {
-        "n": 943,
-        "sign_accuracy": 0.6373276776246023
+        "n": 506,
+        "sign_accuracy": 0.5316205533596838
       },
       "2.0": {
-        "n": 539,
-        "sign_accuracy": 0.640074211502783
+        "n": 271,
+        "sign_accuracy": 0.4833948339483395
       },
       "3.0": {
-        "n": 225,
-        "sign_accuracy": 0.6711111111111111
+        "n": 90,
+        "sign_accuracy": 0.4444444444444444
       }
     },
     "by_prop": {
       "points": {
-        "n": 857,
-        "sign_accuracy": 0.5495915985997666,
-        "under_rate": 0.5309218203033839
+        "n": 1155,
+        "sign_accuracy": 0.5151515151515151,
+        "under_rate": 0.5125541125541125
       },
       "rebounds": {
-        "n": 815,
-        "sign_accuracy": 0.5337423312883436,
-        "under_rate": 0.5165644171779141
+        "n": 1132,
+        "sign_accuracy": 0.5061837455830389,
+        "under_rate": 0.49116607773851595
       },
       "assists": {
-        "n": 747,
-        "sign_accuracy": 0.5220883534136547,
-        "under_rate": 0.5247657295850067
+        "n": 992,
+        "sign_accuracy": 0.49294354838709675,
+        "under_rate": 0.5161290322580645
       },
       "threes": {
-        "n": 721,
-        "sign_accuracy": 0.5409153952843273,
-        "under_rate": 0.5270457697642164
+        "n": 1001,
+        "sign_accuracy": 0.4805194805194805,
+        "under_rate": 0.5254745254745254
       },
       "pra": {
-        "n": 887,
-        "sign_accuracy": 0.5422773393461104,
-        "under_rate": 0.5174746335963923
+        "n": 1133,
+        "sign_accuracy": 0.5136804942630185,
+        "under_rate": 0.5048543689320388
       },
       "pr": {
-        "n": 791,
-        "sign_accuracy": 0.549936788874842,
-        "under_rate": 0.5284450063211126
+        "n": 1099,
+        "sign_accuracy": 0.5022747952684259,
+        "under_rate": 0.5040946314831665
       },
       "pa": {
-        "n": 709,
-        "sign_accuracy": 0.5317348377997179,
-        "under_rate": 0.5190409026798308
+        "n": 959,
+        "sign_accuracy": 0.5057351407716372,
+        "under_rate": 0.5140771637122001
       },
       "ra": {
-        "n": 702,
-        "sign_accuracy": 0.5327635327635327,
-        "under_rate": 0.5113960113960114
+        "n": 970,
+        "sign_accuracy": 0.4979381443298969,
+        "under_rate": 0.5082474226804123
       }
     },
     "prob_bins": {
-      "30-35": {
-        "n": 133,
-        "actual_over": 0.38345864661654133
-      },
-      "35-40": {
-        "n": 277,
-        "actual_over": 0.36823104693140796
-      },
-      "40-45": {
-        "n": 919,
-        "actual_over": 0.38846572361262244
-      },
       "45-50": {
-        "n": 2614,
-        "actual_over": 0.4904361132364193
+        "n": 8143,
+        "actual_over": 0.48937737934422204
       },
       "50-55": {
-        "n": 1889,
-        "actual_over": 0.5320275277924827
-      },
-      "55-60": {
-        "n": 263,
-        "actual_over": 0.4790874524714829
-      },
-      "60-65": {
-        "n": 42,
-        "actual_over": 0.6190476190476191
+        "n": 298,
+        "actual_over": 0.5302013422818792
       }
     }
   },
   "top_features": [
     {
-      "name": "is_back_to_back",
-      "gain": 959.56
+      "name": "pts_avg_10",
+      "gain": 3201.82
     },
     {
-      "name": "reb_volatility",
-      "gain": 862.52
+      "name": "cur_season_share_10",
+      "gain": 2643.33
     },
     {
-      "name": "threes_volatility",
-      "gain": 861.03
+      "name": "pra_avg_10",
+      "gain": 2500.61
     },
     {
-      "name": "ft_rate_avg_10",
-      "gain": 858.29
+      "name": "pr_avg_10",
+      "gain": 2462.23
     },
     {
-      "name": "min_avg_10",
-      "gain": 848.54
+      "name": "ra_avg_10",
+      "gain": 2451.01
     },
     {
-      "name": "stat_avg_3",
-      "gain": 843.67
+      "name": "pts_hit_rate",
+      "gain": 2439.73
     },
     {
-      "name": "fg3a_avg_10",
-      "gain": 830.0
+      "name": "opp_games_n",
+      "gain": 2371.64
     },
     {
-      "name": "line",
-      "gain": 825.36
+      "name": "reb_momentum",
+      "gain": 2335.47
     },
     {
-      "name": "opp_def_rating_rel",
-      "gain": 820.9
-    },
-    {
-      "name": "threes_avg_5",
-      "gain": 818.76
-    },
-    {
-      "name": "pa_avg_3",
-      "gain": 812.25
-    },
-    {
-      "name": "ast_avg_5",
-      "gain": 803.24
-    },
-    {
-      "name": "pts_hot_streak",
-      "gain": 799.61
+      "name": "pr_avg_5",
+      "gain": 2308.21
     },
     {
       "name": "reb_avg_3",
-      "gain": 799.11
+      "gain": 2303.23
     },
     {
-      "name": "opp_pts_allowed_rel",
-      "gain": 797.87
+      "name": "ft_rate_avg_10",
+      "gain": 2301.82
+    },
+    {
+      "name": "pts_avg_3",
+      "gain": 2278.08
+    },
+    {
+      "name": "min_trend",
+      "gain": 2270.73
+    },
+    {
+      "name": "pr_avg_3",
+      "gain": 2270.02
+    },
+    {
+      "name": "games_in_last_week",
+      "gain": 2265.92
     }
-  ]
+  ],
+  "candidate_fresh_metrics": {
+    "test_rows": 8441,
+    "test_from": "2026-12-01",
+    "mae_line": 3.7633574221063855,
+    "mae_model": 3.816355923785023,
+    "sign_accuracy": 0.5023101528254946,
+    "log_loss": 0.6929215782745375,
+    "brier": 0.2498872261970154,
+    "by_min_abs_residual": {
+      "0.0": {
+        "n": 8441,
+        "sign_accuracy": 0.5023101528254946
+      },
+      "0.5": {
+        "n": 3740,
+        "sign_accuracy": 0.5032085561497326
+      },
+      "1.0": {
+        "n": 1237,
+        "sign_accuracy": 0.5044462409054163
+      },
+      "1.5": {
+        "n": 506,
+        "sign_accuracy": 0.5316205533596838
+      },
+      "2.0": {
+        "n": 271,
+        "sign_accuracy": 0.4833948339483395
+      },
+      "3.0": {
+        "n": 90,
+        "sign_accuracy": 0.4444444444444444
+      }
+    },
+    "by_prop": {
+      "points": {
+        "n": 1155,
+        "sign_accuracy": 0.5151515151515151,
+        "under_rate": 0.5125541125541125
+      },
+      "rebounds": {
+        "n": 1132,
+        "sign_accuracy": 0.5061837455830389,
+        "under_rate": 0.49116607773851595
+      },
+      "assists": {
+        "n": 992,
+        "sign_accuracy": 0.49294354838709675,
+        "under_rate": 0.5161290322580645
+      },
+      "threes": {
+        "n": 1001,
+        "sign_accuracy": 0.4805194805194805,
+        "under_rate": 0.5254745254745254
+      },
+      "pra": {
+        "n": 1133,
+        "sign_accuracy": 0.5136804942630185,
+        "under_rate": 0.5048543689320388
+      },
+      "pr": {
+        "n": 1099,
+        "sign_accuracy": 0.5022747952684259,
+        "under_rate": 0.5040946314831665
+      },
+      "pa": {
+        "n": 959,
+        "sign_accuracy": 0.5057351407716372,
+        "under_rate": 0.5140771637122001
+      },
+      "ra": {
+        "n": 970,
+        "sign_accuracy": 0.4979381443298969,
+        "under_rate": 0.5082474226804123
+      }
+    },
+    "prob_bins": {
+      "45-50": {
+        "n": 8143,
+        "actual_over": 0.48937737934422204
+      },
+      "50-55": {
+        "n": 298,
+        "actual_over": 0.5302013422818792
+      }
+    }
+  },
+  "incumbent": {
+    "trained_at": "2026-10-19",
+    "rows": 29697,
+    "date_range": [
+      "2026-03-11",
+      "2026-06-13"
+    ],
+    "metrics": {
+      "test_rows": 8441,
+      "test_from": "2026-12-01",
+      "mae_line": 3.7633574221063855,
+      "mae_model": 3.857788343380461,
+      "sign_accuracy": 0.4888046439995261,
+      "log_loss": 0.7011013875810314,
+      "brier": 0.25380023014112435,
+      "by_min_abs_residual": {
+        "0.0": {
+          "n": 8441,
+          "sign_accuracy": 0.4888046439995261
+        },
+        "0.5": {
+          "n": 4543,
+          "sign_accuracy": 0.4869029275808937
+        },
+        "1.0": {
+          "n": 2152,
+          "sign_accuracy": 0.4962825278810409
+        },
+        "1.5": {
+          "n": 1047,
+          "sign_accuracy": 0.4813753581661891
+        },
+        "2.0": {
+          "n": 487,
+          "sign_accuracy": 0.5277207392197125
+        },
+        "3.0": {
+          "n": 125,
+          "sign_accuracy": 0.488
+        }
+      },
+      "by_prop": {
+        "points": {
+          "n": 1155,
+          "sign_accuracy": 0.4857142857142857,
+          "under_rate": 0.5125541125541125
+        },
+        "rebounds": {
+          "n": 1132,
+          "sign_accuracy": 0.5017667844522968,
+          "under_rate": 0.49116607773851595
+        },
+        "assists": {
+          "n": 992,
+          "sign_accuracy": 0.49294354838709675,
+          "under_rate": 0.5161290322580645
+        },
+        "threes": {
+          "n": 1001,
+          "sign_accuracy": 0.48951048951048953,
+          "under_rate": 0.5254745254745254
+        },
+        "pra": {
+          "n": 1133,
+          "sign_accuracy": 0.4783759929390997,
+          "under_rate": 0.5048543689320388
+        },
+        "pr": {
+          "n": 1099,
+          "sign_accuracy": 0.4695177434030937,
+          "under_rate": 0.5040946314831665
+        },
+        "pa": {
+          "n": 959,
+          "sign_accuracy": 0.48383733055265904,
+          "under_rate": 0.5140771637122001
+        },
+        "ra": {
+          "n": 970,
+          "sign_accuracy": 0.511340206185567,
+          "under_rate": 0.5082474226804123
+        }
+      },
+      "prob_bins": {
+        "30-35": {
+          "n": 50,
+          "actual_over": 0.38
+        },
+        "35-40": {
+          "n": 110,
+          "actual_over": 0.42727272727272725
+        },
+        "40-45": {
+          "n": 411,
+          "actual_over": 0.48175182481751827
+        },
+        "45-50": {
+          "n": 2117,
+          "actual_over": 0.5196032120925839
+        },
+        "50-55": {
+          "n": 4095,
+          "actual_over": 0.4835164835164835
+        },
+        "55-60": {
+          "n": 1265,
+          "actual_over": 0.46956521739130436
+        },
+        "60-65": {
+          "n": 304,
+          "actual_over": 0.5098684210526315
+        },
+        "65-70": {
+          "n": 49,
+          "actual_over": 0.4489795918367347
+        }
+      }
+    },
+    "heldout_rows_after_incumbent_training": 8441,
+    "fresh_metrics": {
+      "test_rows": 8441,
+      "test_from": "2026-12-01",
+      "mae_line": 3.7633574221063855,
+      "mae_model": 3.857788343380461,
+      "sign_accuracy": 0.4888046439995261,
+      "log_loss": 0.7011013875810314,
+      "brier": 0.25380023014112435,
+      "by_min_abs_residual": {
+        "0.0": {
+          "n": 8441,
+          "sign_accuracy": 0.4888046439995261
+        },
+        "0.5": {
+          "n": 4543,
+          "sign_accuracy": 0.4869029275808937
+        },
+        "1.0": {
+          "n": 2152,
+          "sign_accuracy": 0.4962825278810409
+        },
+        "1.5": {
+          "n": 1047,
+          "sign_accuracy": 0.4813753581661891
+        },
+        "2.0": {
+          "n": 487,
+          "sign_accuracy": 0.5277207392197125
+        },
+        "3.0": {
+          "n": 125,
+          "sign_accuracy": 0.488
+        }
+      },
+      "by_prop": {
+        "points": {
+          "n": 1155,
+          "sign_accuracy": 0.4857142857142857,
+          "under_rate": 0.5125541125541125
+        },
+        "rebounds": {
+          "n": 1132,
+          "sign_accuracy": 0.5017667844522968,
+          "under_rate": 0.49116607773851595
+        },
+        "assists": {
+          "n": 992,
+          "sign_accuracy": 0.49294354838709675,
+          "under_rate": 0.5161290322580645
+        },
+        "threes": {
+          "n": 1001,
+          "sign_accuracy": 0.48951048951048953,
+          "under_rate": 0.5254745254745254
+        },
+        "pra": {
+          "n": 1133,
+          "sign_accuracy": 0.4783759929390997,
+          "under_rate": 0.5048543689320388
+        },
+        "pr": {
+          "n": 1099,
+          "sign_accuracy": 0.4695177434030937,
+          "under_rate": 0.5040946314831665
+        },
+        "pa": {
+          "n": 959,
+          "sign_accuracy": 0.48383733055265904,
+          "under_rate": 0.5140771637122001
+        },
+        "ra": {
+          "n": 970,
+          "sign_accuracy": 0.511340206185567,
+          "under_rate": 0.5082474226804123
+        }
+      },
+      "prob_bins": {
+        "30-35": {
+          "n": 50,
+          "actual_over": 0.38
+        },
+        "35-40": {
+          "n": 110,
+          "actual_over": 0.42727272727272725
+        },
+        "40-45": {
+          "n": 411,
+          "actual_over": 0.48175182481751827
+        },
+        "45-50": {
+          "n": 2117,
+          "actual_over": 0.5196032120925839
+        },
+        "50-55": {
+          "n": 4095,
+          "actual_over": 0.4835164835164835
+        },
+        "55-60": {
+          "n": 1265,
+          "actual_over": 0.46956521739130436
+        },
+        "60-65": {
+          "n": 304,
+          "actual_over": 0.5098684210526315
+        },
+        "65-70": {
+          "n": 49,
+          "actual_over": 0.4489795918367347
+        }
+      }
+    }
+  },
+  "promoted_at": "2026-12-15T10:45:49+00:00",
+  "replaced": {
+    "trained_at": "2026-10-19",
+    "rows": 29697,
+    "date_range": [
+      "2026-03-11",
+      "2026-06-13"
+    ]
+  }
 }
