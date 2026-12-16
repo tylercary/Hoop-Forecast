@@ -79,3 +79,8 @@ backend/data/backups/
 backend/data/odds_history/
 backend/data/predictions_export_fv_market.json
 backend/data/edge_recalibration.*
+
+# SQLite write-ahead files and the local team stats cache, written at run time
+*.sqlite-shm
+*.sqlite-wal
+backend/data/team_game_stats.json
