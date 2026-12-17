@@ -1150,7 +1150,7 @@ function finalizePrediction({ rawPrediction, features, propType, playerName, gam
     anchored_version: anchored ? anchored.version : null,
     // The market's own no-vig P(over) at the line and the pick's margin over
     // its price (probability; null without a two-way price)
-    market_probability: market && Number.isFinite(Number(market.over_prob_novig)) ? Math.round(Number(market.over_prob_novig) * 1000) / 10 : null,
+    market_probability: market && market.over_prob_novig != null && Number.isFinite(Number(market.over_prob_novig)) ? Math.round(Number(market.over_prob_novig) * 1000) / 10 : null,
     pick_edge: ouResult.pick?.edge ?? null,
     pick_price: ouResult.pick?.price ?? null,
     caution,

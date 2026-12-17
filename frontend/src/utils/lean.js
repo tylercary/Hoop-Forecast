@@ -74,10 +74,11 @@ export function leanColor(lean) {
 export function describePriceEdge(overProbability, marketProbability, pickEdge, recommendation, minEdge = 0.02) {
   const p = Number(overProbability);
   if (!Number.isFinite(p)) return null;
-  const m = Number.isFinite(Number(marketProbability)) ? Number(marketProbability) : null;
+  // null/undefined stay null: Number(null) is 0, which would read as a 0% market
+  const m = marketProbability != null && Number.isFinite(Number(marketProbability)) ? Number(marketProbability) : null;
   const rec = recommendation === 'OVER' || recommendation === 'UNDER' ? recommendation : null;
   const side = rec ? rec.toLowerCase() : (m != null ? (p >= m ? 'over' : 'under') : (p >= 50 ? 'over' : 'under'));
-  const edgePts = Number.isFinite(Number(pickEdge)) ? Math.round(Number(pickEdge) * 1000) / 10 : null;
+  const edgePts = pickEdge != null && Number.isFinite(Number(pickEdge)) ? Math.round(Number(pickEdge) * 1000) / 10 : null;
   const tier = rec ? 'pick' : 'no_edge';
   const percent = side === 'under' ? 100 - p : p;
   const marketPercent = m == null ? null : (side === 'under' ? 100 - m : m);

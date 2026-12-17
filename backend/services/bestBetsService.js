@@ -73,6 +73,9 @@ export function upcomingPredictions(oddsIndex = new Map(), now = Date.now(), win
     .filter(({ tip }) => Number.isFinite(tip) && tip > now && tip <= horizon);
 }
 
+// null/undefined stay null (Number(null) is 0, which would read as a 0% market)
+const numOrNull = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+
 function clearsThreshold(p) {
   // Market-anchored rows: a pick is a margin over the price (pick_edge), so
   // the record's recommendation is the whole test
@@ -223,9 +226,9 @@ export async function selectBestBets({ now = Date.now() } = {}) {
       edge_residual: Number.isFinite(Number(p.edge_residual)) ? Math.round(Number(p.edge_residual) * 100) / 100 : null,
       // Market-anchored fields: the market's own P(over) at the line, the
       // pick's margin over its price (probability points) and that price
-      market_probability: Number.isFinite(Number(p.market_probability)) ? Number(p.market_probability) : null,
-      pick_edge: Number.isFinite(Number(p.pick_edge)) ? Math.round(Number(p.pick_edge) * 1000) / 10 : null,
-      pick_price: Number.isFinite(Number(p.pick_price)) ? Math.round(Number(p.pick_price) * 1000) / 10 : null,
+      market_probability: numOrNull(p.market_probability),
+      pick_edge: numOrNull(p.pick_edge) == null ? null : Math.round(Number(p.pick_edge) * 1000) / 10,
+      pick_price: numOrNull(p.pick_price) == null ? null : Math.round(Number(p.pick_price) * 1000) / 10,
       model_variant: p.model_variant || null,
       confidence: p.confidence || null,
       caution: p.caution || null,
