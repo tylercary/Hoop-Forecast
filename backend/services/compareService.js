@@ -97,7 +97,14 @@ export async function generatePropPrediction(games, playerName, propType, nextGa
       factors: prediction.factors ?? null,
       opponent: prediction.opponent || null,
       best_bet: prediction.best_bet ?? null,
-      book_edges: prediction.book_edges ?? null
+      book_edges: prediction.book_edges ?? null,
+      // Market-anchored verdict: the market's own P(over), the pick's margin
+      // over its price and that price, and which model made the row
+      market_probability: prediction.market_probability ?? null,
+      pick_edge: prediction.pick_edge ?? null,
+      pick_price: prediction.pick_price ?? null,
+      model_variant: prediction.model_variant ?? null,
+      model_version: prediction.model_version ?? null
     };
   } catch (error) {
     console.error(`❌ Error generating prediction for ${propType}:`, error.message);
@@ -173,7 +180,12 @@ export async function generateAllPropPredictions(games, playerName, allProps, ne
       factors: prediction.factors ?? null,
       betting_line: vegasLine,
       best_bet: prediction.best_bet ?? null,
-      book_edges: prediction.book_edges ?? null
+      book_edges: prediction.book_edges ?? null,
+      market_probability: prediction.market_probability ?? null,
+      pick_edge: prediction.pick_edge ?? null,
+      pick_price: prediction.pick_price ?? null,
+      model_variant: prediction.model_variant ?? null,
+      model_version: prediction.model_version ?? null
     };
   }
   return predictions;

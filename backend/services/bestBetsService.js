@@ -16,6 +16,7 @@ import { getAllEventOdds, DFS_BOOKMAKERS } from './oddsEventCache.js';
 import { ensureSlatePredicted } from './batchPredictionCron.js';
 import { getTeamAbbrevFromFullName } from './teamMappingService.js';
 import { PICK_OVER, PICK_UNDER, PICK_EDGE_MIN } from '../config/pickThresholds.js';
+import { CURRENT_RECORD_VERSIONS } from '../config/modelVersion.js';
 
 export const THRESHOLDS = {
   // Pick thresholds shared with unifiedPredictionService (config/pickThresholds.js)
@@ -161,6 +162,10 @@ export async function selectBestBets({ now = Date.now() } = {}) {
   const latest = new Map();
   for (const { record: p, tip } of upcoming) {
     if (p.model_variant !== 'edge' && p.model_variant !== 'market') continue;
+    // Only the running model's rows: after a model change the slate batch
+    // re-predicts stored rows, and until it reaches one, that row is the old
+    // model's verdict, not a pick this version would make
+    if (!CURRENT_RECORD_VERSIONS.has(p.model_version)) continue;
     if (!Number.isFinite(Number(p.betting_line))) continue;
     const key = `${playerKey(p)}|${normalizeGameDate(p.next_game?.date)}`;
     const prev = latest.get(key);
