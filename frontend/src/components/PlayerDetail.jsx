@@ -15,7 +15,7 @@ import GameLogTable from './GameLogTable';
 import Comments from './Comments';
 import InjuriesTable from './InjuriesTable';
 import PropMetricCard from './PropMetricCard';
-import { describeLean, formatEdge, leanColor } from '../utils/lean';
+import { describeLean, describePriceEdge, formatEdge, leanColor } from '../utils/lean';
 import PredictionReasoning from './PredictionReasoning';
 import PickFactors from './PickFactors';
 import { getSportsbookDisplayName } from '../utils/sportsbookLogos';
@@ -184,6 +184,10 @@ function PlayerDetail() {
             analysis: propData.prediction_analysis || null,
             recommendation: propData.prediction_recommendation || null,
             over_probability: propData.prediction_over_probability ?? null,
+            market_probability: propData.prediction_market_probability ?? null,
+            pick_edge: propData.prediction_pick_edge ?? null,
+            pick_price: propData.prediction_pick_price ?? null,
+            model_variant: propData.prediction_model_variant ?? null,
             stats: propData.prediction_stats || null
           }
         }));
@@ -246,6 +250,10 @@ function PlayerDetail() {
               prediction_recommendation: response.data.recommendation || null,
               prediction_stats: response.data.stats || null,
               prediction_over_probability: response.data.over_probability || null,
+              prediction_market_probability: response.data.market_probability ?? null,
+              prediction_pick_edge: response.data.pick_edge ?? null,
+              prediction_pick_price: response.data.pick_price ?? null,
+              prediction_model_variant: response.data.model_variant ?? null,
               prediction_edge_strength: response.data.edge_strength || null,
               prediction_matchup_impact: response.data.matchup_impact || null,
               prediction_opponent: response.data.opponent || null,
@@ -952,6 +960,14 @@ function PlayerDetail() {
                             : serverOverProb != null ? (serverOverProb >= 50 ? 'OVER' : 'UNDER') : 'PUSH'))
                     : null;
                   const isLean = recommendation != null && !serverRecommendation;
+                  // Market-anchored model: the verdict is the model's probability
+                  // against the posted price, not its distance from 50
+                  const modelVariant = propPredictions[selectedProp]?.model_variant ?? propData?.prediction_model_variant ?? null;
+                  const marketProb = propPredictions[selectedProp]?.market_probability ?? propData?.prediction_market_probability ?? null;
+                  const pickEdge = propPredictions[selectedProp]?.pick_edge ?? propData?.prediction_pick_edge ?? null;
+                  const priceEdge = modelVariant === 'market' && serverOverProb != null
+                    ? describePriceEdge(serverOverProb, marketProb, pickEdge, serverRecommendation)
+                    : null;
                   // The model's own number before it is pulled toward the market line
                   const modelValue = propPredictions[selectedProp]?.model_value ??
                     propData?.prediction_model_value ??
@@ -1122,7 +1138,7 @@ function PlayerDetail() {
                           ? [
                               modelValue != null ? `model ${modelValue.toFixed(1)}` : propLabel,
                               modelEdge != null ? `${modelEdge > 0 ? '+' : ''}${modelEdge.toFixed(1)} vs line` : null,
-                              recommendation ? `${isLean ? 'leans' : 'pick:'} ${recommendation.toLowerCase()}` : null,
+                              recommendation ? (priceEdge && isLean ? 'no edge vs price' : `${isLean ? 'leans' : 'pick:'} ${recommendation.toLowerCase()}`) : null,
                               cautionLabel
                             ].filter(Boolean).join(' · ')
                           : null}
@@ -1135,7 +1151,26 @@ function PlayerDetail() {
                         onSignIn={openAuthModal}
                       />
                       
-                      {/* Lean: distance from even, on a meter that is full at a pick */}
+                      {/* Edge vs price (market-anchored model) or, for older rows, the lean from even */}
+                      {priceEdge ? (
+                        <PropMetricCard
+                          title="Edge vs price"
+                          value={hasPrediction
+                            ? (priceEdge.edge != null ? formatEdge(priceEdge.edge) : '—')
+                            : loadingPredictions[selectedProp] ? 'Loading...' : 'N/A'}
+                          color={hasPrediction ? (priceEdge.tier === 'pick' ? (priceEdge.side === 'over' ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-400') : 'text-slate-400'}
+                          meter={hasPrediction && priceEdge.tier === 'pick' ? { ...priceEdge, tier: 'pick' } : null}
+                          subtitle={hasPrediction
+                            ? `${priceEdge.label} · model ${Math.round(priceEdge.percent)}%${priceEdge.marketPercent != null ? ` vs market ${Math.round(priceEdge.marketPercent)}%` : ''} ${priceEdge.side}`
+                            : null}
+                          infoTooltip="The model's probability for the side it favours, against the probability the posted price implies (vig included). A pick needs the model to beat the price by two points; anything less is shown as no edge, because the market line is itself well calibrated."
+                          infoTooltipLabel="Edge vs price"
+                          valueSize="text-2xl"
+                          index={2}
+                          locked={!user}
+                          onSignIn={openAuthModal}
+                        />
+                      ) : (
                       <PropMetricCard
                         title="Lean"
                         value={hasPrediction && lean
@@ -1151,6 +1186,7 @@ function PlayerDetail() {
                         locked={!user}
                         onSignIn={openAuthModal}
                       />
+                      )}
 
                       {/* Expected Value */}
                       <PropMetricCard

@@ -58,3 +58,36 @@ export function leanColor(lean) {
   if (!lean || lean.tier === 'even') return 'text-slate-400';
   return lean.side === 'over' ? 'text-emerald-400' : 'text-rose-400';
 }
+
+/**
+ * Market-anchored verdict: the model's probability against the posted price.
+ *
+ * @param {number|null} overProbability   model P(over) in percent
+ * @param {number|null} marketProbability market no-vig P(over) in percent
+ * @param {number|null} pickEdge          margin over the price of the side taken (or the better side), 0..1
+ * @param {'OVER'|'UNDER'|null} recommendation
+ * @param {number} minEdge                pick threshold, 0..1 (server thresholds.pick_edge_min)
+ * @returns {{edge:number, side:'over'|'under'|null, fill:number, tier:'pick'|'no_edge', label:string, percent:number, marketPercent:number}|null}
+ *   edge     points over the price (+2.3 means the side's probability beats its price by 2.3 points)
+ *   percent  model probability of the side; marketPercent the market's own probability of that side
+ */
+export function describePriceEdge(overProbability, marketProbability, pickEdge, recommendation, minEdge = 0.02) {
+  const p = Number(overProbability);
+  if (!Number.isFinite(p)) return null;
+  const m = Number.isFinite(Number(marketProbability)) ? Number(marketProbability) : null;
+  const rec = recommendation === 'OVER' || recommendation === 'UNDER' ? recommendation : null;
+  const side = rec ? rec.toLowerCase() : (m != null ? (p >= m ? 'over' : 'under') : (p >= 50 ? 'over' : 'under'));
+  const edgePts = Number.isFinite(Number(pickEdge)) ? Math.round(Number(pickEdge) * 1000) / 10 : null;
+  const tier = rec ? 'pick' : 'no_edge';
+  const percent = side === 'under' ? 100 - p : p;
+  const marketPercent = m == null ? null : (side === 'under' ? 100 - m : m);
+  return {
+    edge: edgePts,
+    side,
+    fill: edgePts == null ? 0 : Math.min(1, Math.max(0, edgePts) / (minEdge * 100 * 2)),
+    tier,
+    label: rec ? `Pick ${side}` : 'No edge',
+    percent,
+    marketPercent,
+  };
+}

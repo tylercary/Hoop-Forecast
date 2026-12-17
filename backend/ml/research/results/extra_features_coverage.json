@@ -1,0 +1,423 @@
+{
+ "built_at": "2026-12-17T01:04:21.635478+00:00",
+ "rows": 69155,
+ "new_columns": [
+  "stat_avg_3",
+  "stat_avg_5",
+  "stat_avg_10",
+  "stat_avg_season",
+  "stat_std_10",
+  "cur_season_stat_avg",
+  "stat_per_min_10",
+  "proj_minutes_rate",
+  "gap_avg3",
+  "gap_avg5",
+  "gap_avg10",
+  "gap_season",
+  "gap_cur_season",
+  "gap_model",
+  "gap_minutes_rate",
+  "days_since_last_played",
+  "last_game_minutes",
+  "games_last_7d",
+  "games_last_14d",
+  "team_resolved",
+  "team_games_last_7d",
+  "team_games_last_14d",
+  "team_days_since_last_game",
+  "games_missed_7d",
+  "games_missed_14d",
+  "games_missed_since_last_played",
+  "returner_flag",
+  "season_games_played",
+  "share_cur_season_10",
+  "mkt_gap_mean",
+  "pinnacle_gap",
+  "has_pinnacle",
+  "is_dfs_book",
+  "first_line",
+  "first_gap",
+  "first_p",
+  "hours_first_to_tip",
+  "hours_first_to_stored",
+  "zero_heavy",
+  "line_bucket"
+ ],
+ "definitions": {
+  "stat_avg_3 / stat_avg_5 / stat_avg_10": "sum over the prop's parts of fv_{part}_avg_k (last k played games, any season; combos sum pts/reb/ast parts)",
+  "stat_avg_season": "sum of fv_{part}_avg_season = the last 50 played games (spans seasons and playoffs; see features.md)",
+  "stat_std_10": "fv_{part}_std_10 for single stats; combos: sqrt(sum of squared part stds) (independence approximation, understates if parts co-move)",
+  "cur_season_stat_avg": "sum of fv_cur_season_{part}_avg (this season's games only; stored since 2026-10-25, live rows only)",
+  "stat_per_min_10": "stat_avg_10 / fv_min_avg_10 (equals fv_pts_per_min_10 / fv_reb_per_min_10 for points / rebounds)",
+  "proj_minutes_rate": "fv_min_avg_3 * stat_per_min_10: the 10-game per-minute rate applied to the last-3-game minutes (fv_min_avg_10 * rate reproduces stat_avg_10 exactly, so recent minutes are used)",
+  "gap_avg3 / gap_avg5 / gap_avg10 / gap_season / gap_cur_season / gap_model / gap_minutes_rate": "(value - line) / line for the value named; gap_model uses the per-prop model_value (live rows only)",
+  "days_since_last_played": "uncapped days from night to the player's last ESPN game with min > 0 dated strictly before night (backfill_gamelogs.json, names normalised, duplicate spellings merged)",
+  "last_game_minutes": "minutes in that last played game",
+  "games_last_7d / games_last_14d": "player games with min > 0 dated in [night-7, night) / [night-14, night)",
+  "team_resolved": "row `team` when stored (live rows), else the team of the player's last logged game before night (ESPN event id + opponent matched to team_game_stats.json)",
+  "team_games_last_7d / team_games_last_14d": "team_resolved's games in the same windows (team_game_stats.json, all three seasons)",
+  "team_days_since_last_game": "days from night to the team's last game before night",
+  "games_missed_7d / games_missed_14d": "max(0, team games - player games) in the window",
+  "games_missed_since_last_played": "team games dated strictly between the player's last played game and night (0 = he played the team's last game)",
+  "returner_flag": "1 when days_since_last_played >= 8 or games_missed_14d >= 2 (contract definition; note it is 1 for everyone in the opening week and after the All-Star break, use games_missed_since_last_played to separate)",
+  "season_games_played": "the player's logged games (any minutes) in the night's season (Jul-Jun) dated before night",
+  "share_cur_season_10": "share of the last 10 logged games before night that fall in the night's season",
+  "mkt_gap_mean": "(line - mkt_line_mean) / line: the stored book's line vs the pick-time consensus mean",
+  "pinnacle_gap / has_pinnacle": "(mkt_pinnacle_line - line) / line; has_pinnacle = 1 when a Pinnacle line was stored",
+  "is_dfs_book": "1 when mkt_bookmaker_key is prizepicks / underdog / pick6 or the row has no two-way odds; NaN when no market block at all",
+  "first_line / first_gap / first_p": "first_betting_line; (first_line - line) / line (how the line moved between the first look and the stored prediction); first_over_probability / 100. Present only on revised live rows",
+  "hours_first_to_tip": "hours from the first prediction (first_at, else created_at, identical on every row) to commence_time; live rows only",
+  "hours_first_to_stored": "NOT COMPUTED (all NaN): hours from first look to the stored revision would need updated_at, which the rules list as forbidden. Use hours_first_to_tip",
+  "zero_heavy": "1 when prop_type in (threes, assists, rebounds) and line <= 2.5",
+  "line_bucket": "string bucket of line: <=2.5, 3-5.5, 6-9.5, 10-14.5, 15-19.5, 20-24.5, 25-29.5, 30+"
+ },
+ "coverage": {
+  "stat_avg_3": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  },
+  "stat_avg_5": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  },
+  "stat_avg_10": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  },
+  "stat_avg_season": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  },
+  "stat_std_10": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  },
+  "cur_season_stat_avg": {
+   "all": 0.511112717807823,
+   "live": 0.8957879264027574,
+   "live_dev": 0.8704901991730059,
+   "live_test": 0.9988427414169988,
+   "archive": 0.0
+  },
+  "stat_per_min_10": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  },
+  "proj_minutes_rate": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  },
+  "gap_avg3": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  },
+  "gap_avg5": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  },
+  "gap_avg10": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  },
+  "gap_season": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  },
+  "gap_cur_season": {
+   "all": 0.511112717807823,
+   "live": 0.8957879264027574,
+   "live_dev": 0.8704901991730059,
+   "live_test": 0.9988427414169988,
+   "archive": 0.0
+  },
+  "gap_model": {
+   "all": 0.5705733497216398,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 0.0
+  },
+  "gap_minutes_rate": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  },
+  "days_since_last_played": {
+   "all": 0.9918733280312342,
+   "live": 0.9910791221045162,
+   "live_dev": 0.9904043432972444,
+   "live_test": 0.9938279542239938,
+   "archive": 0.9929285786443075
+  },
+  "last_game_minutes": {
+   "all": 0.9918733280312342,
+   "live": 0.9910791221045162,
+   "live_dev": 0.9904043432972444,
+   "live_test": 0.9938279542239938,
+   "archive": 0.9929285786443075
+  },
+  "games_last_7d": {
+   "all": 0.9923794374954812,
+   "live": 0.9918901110041056,
+   "live_dev": 0.9914144124238503,
+   "live_test": 0.9938279542239938,
+   "archive": 0.9930295989493888
+  },
+  "games_last_14d": {
+   "all": 0.9923794374954812,
+   "live": 0.9918901110041056,
+   "live_dev": 0.9914144124238503,
+   "live_test": 0.9938279542239938,
+   "archive": 0.9930295989493888
+  },
+  "team_resolved": {
+   "all": 0.9798423830525631,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 0.9530592315722127
+  },
+  "team_games_last_7d": {
+   "all": 0.9798423830525631,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 0.9530592315722127
+  },
+  "team_games_last_14d": {
+   "all": 0.9798423830525631,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 0.9530592315722127
+  },
+  "team_days_since_last_game": {
+   "all": 0.9798423830525631,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 0.9530592315722127
+  },
+  "games_missed_7d": {
+   "all": 0.975215096522305,
+   "live": 0.9918901110041056,
+   "live_dev": 0.9914144124238503,
+   "live_test": 0.9938279542239938,
+   "archive": 0.9530592315722127
+  },
+  "games_missed_14d": {
+   "all": 0.975215096522305,
+   "live": 0.9918901110041056,
+   "live_dev": 0.9914144124238503,
+   "live_test": 0.9938279542239938,
+   "archive": 0.9530592315722127
+  },
+  "games_missed_since_last_played": {
+   "all": 0.9747523678692791,
+   "live": 0.9910791221045162,
+   "live_dev": 0.9904043432972444,
+   "live_test": 0.9938279542239938,
+   "archive": 0.9530592315722127
+  },
+  "returner_flag": {
+   "all": 0.99233605668426,
+   "live": 0.9918901110041056,
+   "live_dev": 0.9914144124238503,
+   "live_test": 0.9938279542239938,
+   "archive": 0.9929285786443075
+  },
+  "season_games_played": {
+   "all": 0.9923794374954812,
+   "live": 0.9918901110041056,
+   "live_dev": 0.9914144124238503,
+   "live_test": 0.9938279542239938,
+   "archive": 0.9930295989493888
+  },
+  "share_cur_season_10": {
+   "all": 0.9918733280312342,
+   "live": 0.9910791221045162,
+   "live_dev": 0.9904043432972444,
+   "live_test": 0.9938279542239938,
+   "archive": 0.9929285786443075
+  },
+  "mkt_gap_mean": {
+   "all": 0.9966741378063769,
+   "live": 0.9998986263875513,
+   "live_dev": 0.9998737413591743,
+   "live_test": 1.0,
+   "archive": 0.9923898036838738
+  },
+  "pinnacle_gap": {
+   "all": 0.09809847444147206,
+   "live": 0.1507932485174109,
+   "live_dev": 0.15978030996496323,
+   "live_test": 0.11418284685611418,
+   "archive": 0.028083644812607333
+  },
+  "has_pinnacle": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  },
+  "is_dfs_book": {
+   "all": 0.9966741378063769,
+   "live": 0.9998986263875513,
+   "live_dev": 0.9998737413591743,
+   "live_test": 1.0,
+   "archive": 0.9923898036838738
+  },
+  "first_line": {
+   "all": 0.35401634010556,
+   "live": 0.6204571949921436,
+   "live_dev": 0.6474858748145577,
+   "live_test": 0.5103510351035103,
+   "archive": 0.0
+  },
+  "first_gap": {
+   "all": 0.35401634010556,
+   "live": 0.6204571949921436,
+   "live_dev": 0.6474858748145577,
+   "live_test": 0.5103510351035103,
+   "archive": 0.0
+  },
+  "first_p": {
+   "all": 0.35401634010556,
+   "live": 0.6204571949921436,
+   "live_dev": 0.6474858748145577,
+   "live_test": 0.5103510351035103,
+   "archive": 0.0
+  },
+  "hours_first_to_tip": {
+   "all": 0.5705733497216398,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 0.0
+  },
+  "hours_first_to_stored": {
+   "all": 0.0,
+   "live": 0.0,
+   "live_dev": 0.0,
+   "live_test": 0.0,
+   "archive": 0.0
+  },
+  "zero_heavy": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  },
+  "line_bucket": {
+   "all": 1.0,
+   "live": 1.0,
+   "live_dev": 1.0,
+   "live_test": 1.0,
+   "archive": 1.0
+  }
+ },
+ "lookahead": {
+  "rows": 69155,
+  "rows_player_missing_from_cache": 527,
+  "rows_with_log_game_on_night": 68605,
+  "rows_with_log_game_on_night_live": 39115,
+  "rows_with_log_game_on_night_archive": 29490,
+  "rows_using_a_game_on_or_after_night": 0,
+  "rows_using_a_team_game_on_or_after_night": 0,
+  "assertion": "passed: every player and team window ends strictly before night",
+  "fv_alignment": {
+   "note": "cache window [last 10 logged games before night] vs stored fv_pts_avg_10 (|diff|<1e-6)",
+   "live_rows_compared": 39106,
+   "live_match_share": 0.9976985628803764,
+   "live_match_if_stored_vector_predates_last_game_share": 0.00020457218841098552,
+   "archive_rows_compared": 29487,
+   "archive_match_share": 0.9254586767049886,
+   "archive_match_if_stored_vector_predates_last_game_share": 0.0028147997422593007,
+   "live_min_avg_10_match_share": 0.9932235462588861
+  },
+  "team_inference": {
+   "rows_with_row_team_and_inferred_team": 38791,
+   "agreement_share": 0.9937356603335825,
+   "rows_team_resolved": 67761,
+   "rows_team_from_inference": 28286
+  },
+  "combo_avg_consistency": {
+   "pra": {
+    "rows": 9545,
+    "max_abs_diff_vs_fv_combo_avg_10": 0.0
+   },
+   "pr": {
+    "rows": 9004,
+    "max_abs_diff_vs_fv_combo_avg_10": 0.0
+   },
+   "pa": {
+    "rows": 7904,
+    "max_abs_diff_vs_fv_combo_avg_10": 0.0
+   },
+   "ra": {
+    "rows": 7910,
+    "max_abs_diff_vs_fv_combo_avg_10": 0.0
+   }
+  },
+  "gamelog_duplicate_spellings_merged": {
+   "rj barrett": [
+    "R.J. Barrett",
+    "RJ Barrett"
+   ],
+   "jabari smith": [
+    "Jabari Smith Jr",
+    "Jabari Smith Jr."
+   ],
+   "tim hardaway": [
+    "Tim Hardaway Jr",
+    "Tim Hardaway Jr."
+   ],
+   "kelly oubre": [
+    "Kelly Oubre Jr",
+    "Kelly Oubre Jr."
+   ],
+   "michael porter": [
+    "Michael Porter Jr",
+    "Michael Porter Jr."
+   ]
+  },
+  "gamelog_players_after_merge": 413
+ }
+}

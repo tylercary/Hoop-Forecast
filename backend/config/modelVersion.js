@@ -15,8 +15,15 @@
  *   2026-11-09-clamp1  stated probability held to 38-62: the map's tail
  *                      claimed 70%+ where graded rows hit about 58-60. Picks
  *                      and thresholds unchanged
+ *   2026-12-16-market1 market-anchored XGBoost (ml/models/anchored_xgb_*.json)
+ *                      replaces the edge residual as the probability source:
+ *                      P(over) = market no-vig price corrected by the player's
+ *                      averages against the line and availability. Picks are
+ *                      the side whose probability beats its posted price by
+ *                      PICK_EDGE_MIN (config/pickThresholds.js), so the record
+ *                      restarts here (model_variant 'market')
  */
-export const MODEL_VERSION = '2026-11-09-clamp1';
+export const MODEL_VERSION = '2026-12-16-market1';
 
 /**
  * Versions whose picks the running version would also have made: a change to
@@ -25,5 +32,5 @@ export const MODEL_VERSION = '2026-11-09-clamp1';
  * when nothing about the picks changed. Clear it on any change to the model,
  * the map's slopes or the thresholds.
  */
-export const RECORD_CONTINUES_FROM = ['2026-10-31-livemap1'];
+export const RECORD_CONTINUES_FROM = [];
 export const CURRENT_RECORD_VERSIONS = new Set([MODEL_VERSION, ...RECORD_CONTINUES_FROM]);

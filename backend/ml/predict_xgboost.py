@@ -24,6 +24,9 @@ import numpy as np
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 MODELS_DIR = os.path.join(SCRIPT_DIR, 'models')
+sys.path.insert(0, SCRIPT_DIR)
+# research prop name -> per-prop model code, so the anchored model's gap_model can use this process's projection
+ANCHORED_PROP_CODES = {'points': 'PTS', 'rebounds': 'REB', 'assists': 'AST', 'threes': '3PM', 'pra': 'PRA', 'pr': 'PR', 'pa': 'PA', 'ra': 'RA'}
 
 
 def load_model(prop_type):
@@ -108,14 +111,16 @@ def predict_edge(rows):
 
 
 def main():
-    if len(sys.argv) not in (4, 5):
-        print(json.dumps({'success': False, 'error': 'Usage: predict_xgboost.py <features_json> <prop_types> <models_dir> [edge_rows_json]'}))
+    if len(sys.argv) not in (4, 5, 6):
+        print(json.dumps({'success': False, 'error': 'Usage: predict_xgboost.py <features_json> <prop_types> <models_dir> [edge_rows_json] [anchored_rows_json]'}))
         sys.exit(1)
 
     try:
         features = json.loads(sys.argv[1])
         prop_types = [p.strip().upper() for p in sys.argv[2].split(',') if p.strip()]
-        edge_rows = json.loads(sys.argv[4]) if len(sys.argv) == 5 and sys.argv[4] else None
+        edge_rows = json.loads(sys.argv[4]) if len(sys.argv) >= 5 and sys.argv[4] else None
+        # Rows for the market-anchored pick model (ml/anchoredRow.js), one per prop
+        anchored_rows = json.loads(sys.argv[5]) if len(sys.argv) == 6 and sys.argv[5] else None
     except Exception as e:
         print(json.dumps({'success': False, 'error': f'Bad arguments: {e}'}))
         sys.exit(1)
@@ -131,7 +136,19 @@ def main():
         else:
             predictions[prop_type] = value
 
-    result = {'success': len(predictions) > 0, 'predictions': predictions, 'errors': errors}
+    # Scoring only anchored rows (parity checks) is a success without per-prop predictions
+    result = {'success': len(predictions) > 0 or bool(anchored_rows), 'predictions': predictions, 'errors': errors}
+    if anchored_rows:
+        try:
+            import anchored_xgb_scoring
+            model_values = {prop: predictions.get(code) for prop, code in ANCHORED_PROP_CODES.items()}
+            anchored_values, anchored_version, anchored_error = anchored_xgb_scoring.predict(anchored_rows, MODELS_DIR, model_values)
+        except Exception as e:
+            anchored_values, anchored_version, anchored_error = [None] * len(anchored_rows), None, str(e)
+        result['anchored'] = anchored_values
+        result['anchored_version'] = anchored_version
+        if anchored_error:
+            errors['ANCHORED'] = anchored_error
     if edge_rows:
         try:
             edge_values, edge_error = predict_edge(edge_rows)

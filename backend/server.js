@@ -142,52 +142,12 @@ const RESOLVE_INTERVAL = 15 * 60 * 1000;
 setTimeout(() => resolveAllPendingPredictions().catch(() => {}), 60000);
 setInterval(() => resolveAllPendingPredictions().catch(() => {}), RESOLVE_INTERVAL);
 
-// Weekly auto-retrain scheduler
-// Retrains XGBoost models using prediction feedback data
-const RETRAIN_INTERVAL = 7 * 24 * 60 * 60 * 1000; // 7 days
-
-async function runRetrain() {
-  try {
-    // Only retrain if we have enough new evaluated predictions
-    const stats = getAccuracyStats();
-    const retrainLogPath = path.join(__dirname, 'data', 'retrain_log.json');
-    let lastRetrainEvaluated = 0;
-    try {
-      if (fs.existsSync(retrainLogPath)) {
-        const log = JSON.parse(fs.readFileSync(retrainLogPath, 'utf8'));
-        lastRetrainEvaluated = log.lastEvaluatedCount || 0;
-      }
-    } catch (e) { /* ignore */ }
-
-    const newEvaluations = (stats.evaluated || 0) - lastRetrainEvaluated;
-    if (newEvaluations < 20) {
-      return;
-    }
-
-    const { execSync } = await import('child_process');
-    execSync(`node ${path.join(__dirname, 'scripts', 'retrainFromTracking.js')} --incremental`, {
-      cwd: __dirname,
-      stdio: 'inherit',
-      timeout: 600000
-    });
-
-    // Update the retrain log with current evaluated count
-    try {
-      const log = fs.existsSync(retrainLogPath)
-        ? JSON.parse(fs.readFileSync(retrainLogPath, 'utf8'))
-        : {};
-      log.lastEvaluatedCount = stats.evaluated || 0;
-      fs.writeFileSync(retrainLogPath, JSON.stringify(log, null, 2), 'utf8');
-    } catch (e) { /* ignore */ }
-
-  } catch (err) {
-    console.error('Retrain error:', err.message);
-  }
-}
-
-// Run retrain check 2 minutes after startup, then weekly
-setTimeout(runRetrain, 120000);
-setInterval(runRetrain, RETRAIN_INTERVAL);
+// Per-prop model retraining no longer runs inside the web process. The weekly
+// in-container job (scripts/retrainFromTracking.js --incremental) could never
+// complete on Railway: the image carries no ml/data training CSVs
+// (.railwayignore) and anything it wrote to ml/models would live on the
+// container disk and vanish at the next deploy. Models are trained offline
+// and committed (see ml/README and .github/workflows/model-grading.yml).
 
 // Daily batch predictions — generate predictions for ALL players with active lines
 // (combos whose stored prediction is older than 3 hours or whose line moved).

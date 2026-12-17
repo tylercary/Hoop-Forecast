@@ -1,10 +1,14 @@
 name: Model grading
 
-# Weekly feedback loop for the edge model: pull the evaluated prediction
-# history from production, grade the live model's picks, train a candidate on
-# the fresh data and, if it beats the live model on held-out rows, open a pull
-# request with the new model files. Nothing is ever pushed to main directly.
-# Runs Monday 13:00 UTC (09:00 EDT / 08:00 EST) and on demand.
+# Weekly feedback loop for the market-anchored pick model. Pull the evaluated
+# prediction history from production, grade the live picks against the price
+# they were shown at, rebuild the research dataset, walk the candidate forward
+# week by week and, if it passes the promotion gate (held-out log loss not worse
+# than the raw market, positive incremental information, ROI at price not
+# confidently negative, bets exist), refit it on everything and push the new
+# model files to a branch. Nothing is pushed to main directly: the run opens an
+# issue with the compare link (this repository does not let Actions open pull
+# requests). Runs Monday 13:00 UTC (09:00 EDT / 08:00 EST) and on demand.
 on:
   schedule:
     - cron: '0 13 * * 1'
@@ -12,7 +16,7 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
+  issues: write
 
 env:
   EXPORT: backend/data/predictions_export_fv.json
@@ -20,7 +24,7 @@ env:
 jobs:
   grade-and-retrain:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out
         uses: actions/checkout@v4
@@ -36,100 +40,96 @@ jobs:
           python-version: '3.11'
 
       - name: Install Python deps
-        run: pip install --quiet numpy pandas scikit-learn xgboost
-
-      - name: Pull evaluated predictions from production
-        run: node backend/scripts/pullPredictions.mjs --features --with-archive --out "$EXPORT"
+        run: pip install --quiet numpy pandas scikit-learn scipy xgboost
 
       - name: Install backend dependencies
         run: npm --prefix backend ci --omit=dev
+
+      - name: Pull evaluated predictions from production (features, both seasons)
+        run: node backend/scripts/pullPredictions.mjs --features --with-archive --out "$EXPORT"
 
       - name: Backfill opponent and minutes context for the stored rows
         run: |
           node backend/scripts/refreshTeamGameStats.mjs 2025-26 2026-27
           node backend/scripts/backfillGameLogs.mjs --in "$EXPORT"
 
-      - name: Pull this season's live predictions (no features)
-        run: node backend/scripts/pullPredictions.mjs --all --out backend/data/predictions_export_live.json
-
-      - name: Grade the live edge model
+      - name: Grade the live picks at the price they were shown
         run: node backend/scripts/gradeEdgeModel.mjs --in "$EXPORT" | tee backend/data/edge_grading.txt
 
-      - name: Train candidate and run the promotion gate
-        run: >-
-          python3 backend/ml/train_edge_model.py --candidate --promote --live-weight 3 --in "$EXPORT"
-          | tee backend/data/edge_retrain.txt
+      - name: Build the research dataset
+        run: |
+          python3 backend/ml/research/build_dataset.py --in "$EXPORT"
+          python3 backend/ml/research/extra_features.py --no-report
 
-      - name: Refit the probability map on this season's picks (kept only if it validates better)
+      - name: Walk the candidate forward and run the promotion gate
         run: >-
-          python3 backend/ml/recalibrate_probability_map.py --in backend/data/predictions_export_live.json --write
-          | tee backend/data/edge_recalibration.txt
+          python3 backend/ml/research/gate_anchored.py --name "weekly_${{ github.run_id }}"
+          --out backend/data/anchored_promotion.json | tee backend/data/anchored_gate.txt
+
+      - name: Read the promotion decision
+        id: decision
+        run: |
+          promoted=$(jq -r '.promoted' backend/data/anchored_promotion.json)
+          echo "promoted=$promoted" >> "$GITHUB_OUTPUT"
+          echo "Promoted: $promoted ($(jq -r '.reason' backend/data/anchored_promotion.json))"
+
+      - name: Refit on every evaluated row and export the model
+        if: steps.decision.outputs.promoted == 'true'
+        run: python3 backend/ml/research/export_anchored_xgb.py | tee backend/data/anchored_export.txt
 
       - name: Upload grading output
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: edge-grading-${{ github.run_id }}
+          name: model-grading-${{ github.run_id }}
           path: |
             backend/data/edge_grading.json
             backend/data/edge_grading.txt
-            backend/data/edge_retrain.txt
-            backend/data/edge_promotion.json
-            backend/data/edge_recalibration.json
-            backend/data/edge_recalibration.txt
-            backend/ml/models/edge_xgb_metadata.candidate.json
+            backend/data/anchored_promotion.json
+            backend/data/anchored_gate.txt
+            backend/data/anchored_export.txt
+            backend/ml/research/results/weekly_${{ github.run_id }}.json
+            backend/ml/models/anchored_xgb_metadata.json
           if-no-files-found: warn
           retention-days: 90
 
-      - name: Read the promotion decision
-        id: decision
+      - name: Push the promoted model to a branch and open an issue
+        if: steps.decision.outputs.promoted == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          promoted=$(jq -r '.promoted' backend/data/edge_promotion.json)
-          recalibrated=$(jq -r '.written // false' backend/data/edge_recalibration.json 2>/dev/null || echo false)
-          if [ "$promoted" = "true" ] || [ "$recalibrated" = "true" ]; then open_pr=true; else open_pr=false; fi
-          echo "promoted=$promoted" >> "$GITHUB_OUTPUT"
-          echo "recalibrated=$recalibrated" >> "$GITHUB_OUTPUT"
-          echo "open_pr=$open_pr" >> "$GITHUB_OUTPUT"
-          echo "Promoted: $promoted ($(jq -r '.reason' backend/data/edge_promotion.json))"
-
-      - name: Write the pull request body
-        if: steps.decision.outputs.open_pr == 'true'
-        run: |
+          set -e
+          branch="model/anchored-retrain-${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add backend/ml/models/anchored_xgb_model.json backend/ml/models/anchored_xgb_metadata.json
+          if git diff --cached --quiet; then echo "model files unchanged"; exit 0; fi
+          git commit -m "Weekly refit of the market-anchored pick model (grading run ${{ github.run_id }})"
+          git push origin "$branch"
           {
-            echo "Weekly retrain of the pooled edge model. The candidate passed the promotion gate"
-            echo "(held-out sign accuracy at |residual| >= 1.0 at least as good as the live model,"
-            echo "probability-map log loss no worse), so this PR replaces the live model files."
+            echo "The weekly refit passed the promotion gate. Review and merge the branch \`$branch\`:"
+            echo
+            echo "${{ github.server_url }}/${{ github.repository }}/compare/main...$branch?expand=1"
             echo
             echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo
-            echo "## Promotion decision"
+            echo "## Gate"
             echo '```json'
-            cat backend/data/edge_promotion.json
+            cat backend/data/anchored_promotion.json
             echo '```'
             echo
-            echo "## Candidate training and gate"
+            echo "## Export"
             echo '```'
-            cat backend/data/edge_retrain.txt
+            cat backend/data/anchored_export.txt
             echo '```'
             echo
-            echo "## Grading of the live model before this change"
+            echo "## Grading of the live picks before this change"
             echo '```'
             cat backend/data/edge_grading.txt
             echo '```'
-          } > backend/data/edge_pr_body.md
-
-      - name: Open a pull request with the promoted model
-        if: steps.decision.outputs.open_pr == 'true'
-        uses: peter-evans/create-pull-request@v7
-        with:
-          base: main
-          branch: model/edge-retrain-${{ github.run_id }}
-          delete-branch: true
-          add-paths: |
-            backend/ml/models/edge_xgb_model.json
-            backend/ml/models/edge_xgb_metadata.json
-            backend/ml/models/edge_probability_map.json
-          commit-message: 'Promote retrained edge model (weekly grading run ${{ github.run_id }})'
-          title: 'Promote retrained edge model'
-          body-path: backend/data/edge_pr_body.md
-          labels: model
+          } > backend/data/anchored_issue_body.md
+          gh issue create --title "Promote refit market-anchored model (run ${{ github.run_id }})" \
+            --body-file backend/data/anchored_issue_body.md --label model || echo "issue creation failed (label missing?)"; \
+          gh issue create --title "Promote refit market-anchored model (run ${{ github.run_id }})" \
+            --body-file backend/data/anchored_issue_body.md 2>/dev/null || true

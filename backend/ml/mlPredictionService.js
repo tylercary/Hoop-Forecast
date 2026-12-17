@@ -4,6 +4,7 @@
  */
 
 import { spawn } from 'child_process';
+import { buildAnchoredRow } from './anchoredRow.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
@@ -327,7 +328,7 @@ function calculateUsage(avgPoints, avgMinutes) {
  * @param {string} propType - Prop type (PTS, REB, AST, etc.)
  * @returns {Promise<number>} - Predicted value
  */
-function callXGBoostPredictor(features, propTypes, edgeRows = null) {
+function callXGBoostPredictor(features, propTypes, edgeRows = null, anchoredRows = null) {
   const list = Array.isArray(propTypes) ? propTypes : [propTypes];
   return new Promise((resolve, reject) => {
     const args = [
@@ -336,7 +337,9 @@ function callXGBoostPredictor(features, propTypes, edgeRows = null) {
       list.map(p => p.toUpperCase()).join(','),
       MODELS_DIR
     ];
-    if (edgeRows && edgeRows.length > 0) args.push(JSON.stringify(edgeRows));
+    const hasAnchored = anchoredRows && anchoredRows.length > 0;
+    if ((edgeRows && edgeRows.length > 0) || hasAnchored) args.push(edgeRows && edgeRows.length > 0 ? JSON.stringify(edgeRows) : '');
+    if (hasAnchored) args.push(JSON.stringify(anchoredRows));
 
     const python = spawn('python3', args);
 
@@ -395,6 +398,19 @@ const EDGE_STAT_PARTS = {
   pra: ['pts', 'reb', 'ast'], pr: ['pts', 'reb'], pa: ['pts', 'ast'], ra: ['reb', 'ast']
 };
 const EDGE_METADATA_FILE = path.join(MODELS_DIR, 'edge_xgb_metadata.json');
+const ANCHORED_METADATA_FILE = path.join(MODELS_DIR, 'anchored_xgb_metadata.json');
+let _anchoredMetadata;
+/** Metadata of the shipped market-anchored pick model; null when not trained. */
+export function getAnchoredMetadata() {
+  if (_anchoredMetadata === undefined) {
+    try {
+      _anchoredMetadata = JSON.parse(fs.readFileSync(ANCHORED_METADATA_FILE, 'utf8'));
+    } catch {
+      _anchoredMetadata = null;
+    }
+  }
+  return _anchoredMetadata;
+}
 let _edgeMetadata;
 function getEdgeMetadata() {
   if (_edgeMetadata === undefined) {
@@ -522,10 +538,40 @@ async function predictProps(gameLogs, propTypes, context = {}, lines = null, edg
       }
     }
   }
-  const result = await callXGBoostPredictor(features, propTypes, edgeRows);
+  // Market-anchored pick model (ml/anchoredRow.js + ml/anchored_xgb_scoring.py):
+  // one row per lined prop, with the research dataset's column names. gap_model
+  // is left for the Python side, which has this process's per-prop projection.
+  const a = edgeContext.anchored || null;
+  const anchoredKeys = [];
+  const anchoredRows = [];
+  if (a && lines && getAnchoredMetadata()) {
+    for (const [prop, line] of Object.entries(lines)) {
+      if (!(Number(line) > 0) || !EDGE_STAT_PARTS[prop]) continue;
+      try {
+        const row = buildAnchoredRow({
+          playerName: a.playerName, prop, line: Number(line), night: a.night, team: a.team || null,
+          featureVector: features, market: edgeContext.markets?.[prop] || null, edgeContext: a.edgeContext || null,
+          modelValue: null, games: a.games || [], first: a.first?.[prop] || null, createdAt: a.createdAt || null,
+          commenceTime: a.commenceTime || null
+        });
+        anchoredKeys.push(prop);
+        anchoredRows.push(row);
+      } catch (err) {
+        console.warn(`[Anchored] row for ${prop} failed:`, err.message);
+      }
+    }
+  }
+  const result = await callXGBoostPredictor(features, propTypes, edgeRows, anchoredRows);
   const predictions = {};
   for (const [prop, value] of Object.entries(result.predictions || {})) {
     predictions[prop] = Math.max(0, value);
+  }
+  const anchored = {};
+  if (Array.isArray(result.anchored)) {
+    result.anchored.forEach((pOver, i) => {
+      if (pOver == null || !Number.isFinite(pOver)) return;
+      anchored[anchoredKeys[i]] = { pOver, version: result.anchored_version || null, row: anchoredRows[i] };
+    });
   }
   const edge = {};
   if (Array.isArray(result.edge)) {
@@ -541,8 +587,9 @@ async function predictProps(gameLogs, propTypes, context = {}, lines = null, edg
   }
   const summary = Object.entries(predictions).map(([p, v]) => `${p} ${v.toFixed(1)}`).join(', ');
   const edgeSummary = Object.entries(edge).map(([p, e]) => `${p} ${e.residual >= 0 ? '+' : ''}${e.residual.toFixed(1)}`).join(', ');
-  console.log(`✅ [XGBoost] ${summary}${edgeSummary ? ` | edge vs line: ${edgeSummary}` : ''}`);
-  return { predictions, errors: result.errors || {}, features, edge };
+  const anchoredSummary = Object.entries(anchored).map(([p, v]) => `${p} ${(v.pOver * 100).toFixed(0)}%`).join(', ');
+  console.log(`✅ [XGBoost] ${summary}${edgeSummary ? ` | edge vs line: ${edgeSummary}` : ''}${anchoredSummary ? ` | P(over) vs market: ${anchoredSummary}` : ''}`);
+  return { predictions, errors: result.errors || {}, features, edge, anchored };
 }
 
 /**

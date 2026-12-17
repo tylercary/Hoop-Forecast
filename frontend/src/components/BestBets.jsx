@@ -197,6 +197,12 @@ function BestBetCard({ pick, index, locked, onSelect, onSignIn, related }) {
             {!locked && lean && (
               <span className="text-slate-500"> · {Math.round(lean.percent)}% chance</span>
             )}
+            {!locked && pick.pick_edge != null && (
+              <span className="text-slate-500">
+                {' '}· +{Number(pick.pick_edge).toFixed(1)} vs price
+                {pick.market_probability != null && ` (market ${Math.round(pick.side === 'under' ? 100 - pick.market_probability : pick.market_probability)}%)`}
+              </span>
+            )}
           </p>
 
           {/* Best price for the side, when a book posts it */}
@@ -222,6 +228,9 @@ function BestBetCard({ pick, index, locked, onSelect, onSignIn, related }) {
 
 function thresholdsText(t) {
   if (!t) return null;
+  if (t.pick_edge_min != null) {
+    return `Picks are sides whose model probability beats the posted price by ${(t.pick_edge_min * 100).toFixed(0)}+ points, ranked by that margin. Most props show no edge: the market line is well calibrated.`;
+  }
   return `Picks need ${t.over_probability_min}%+ over or ${t.under_probability_max}%- over probability, or a projection ${t.min_abs_edge_residual.toFixed(1)}+ off the line.`;
 }
 

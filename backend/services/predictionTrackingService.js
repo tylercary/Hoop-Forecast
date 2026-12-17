@@ -449,6 +449,10 @@ export function storePrediction(playerName, prediction, gameHistory, nextGameInf
     edge_residual: prediction.edge_residual ?? null,
     model_variant: prediction.model_variant ?? null,
     model_version: prediction.model_version ?? null,
+    anchored_version: prediction.anchored_version ?? null,
+    market_probability: prediction.market_probability ?? null,
+    pick_edge: prediction.pick_edge ?? null,
+    pick_price: prediction.pick_price ?? null,
     caution: prediction.caution ?? null,
     factors: prediction.factors ?? null,
     sigma: prediction.error_margin ?? null,
@@ -484,6 +488,7 @@ export function storePrediction(playerName, prediction, gameHistory, nextGameInf
 
   if (existing) {
     const changed = existing.model_version !== predictionRecord.model_version ||
+      (existing.anchored_version ?? null) !== (predictionRecord.anchored_version ?? null) ||
       existing.predicted_value !== predictionRecord.predicted_value ||
       existing.betting_line !== predictionRecord.betting_line ||
       existing.over_probability !== predictionRecord.over_probability ||

@@ -29,6 +29,9 @@
  *     values come from the record's `market` / `best_bet`, or from
  *     `first_prediction` when the record was revised, so CLV is measured from
  *     the first time the pick was shown.
+ *   - units and ROI are scored at the price the pick's side was actually
+ *     shown at (pickPrice: best book, else the consensus price at the stored
+ *     line, else -110), not at a flat -110.
  */
 
 import { americanToProb } from './marketFeatureService.js';
@@ -55,6 +58,15 @@ export function isoWeek(dateStr) {
 
 function variantOf(p) {
   return p.model_variant || 'legacy';
+}
+
+// The variants that issue picks and are graded together as "the model":
+// 'edge' (residual model, through 2026-12) and 'market' (market-anchored model)
+export const PICK_VARIANTS = new Set(['edge', 'market']);
+function inVariant(p, variant) {
+  if (variant === 'all') return true;
+  if (variant === 'edge') return PICK_VARIANTS.has(variantOf(p));
+  return variantOf(p) === variant;
 }
 
 /** Version stamp of a record; rows stored before versions were recorded are 'unversioned'. */
@@ -95,7 +107,7 @@ export function eligibleRows(predictions, variant = 'edge', version = 'all') {
   for (const p of predictions) {
     if (!p.evaluated || p.expired || p.dnp) continue;
     if (p.actual_value == null || p.betting_line == null || !(p.betting_line > 0)) continue;
-    if (variant !== 'all' && variantOf(p) !== variant) continue;
+    if (!inVariant(p, variant)) continue;
     if (!inVersion(p, version)) continue;
     const proj = p.predicted_value ?? p.predicted_points;
     const line = p.betting_line;
@@ -126,10 +138,8 @@ export function eligibleRows(predictions, variant = 'edge', version = 'all') {
       prob: typeof p.over_probability === 'number' ? p.over_probability : null,
       residual: typeof p.edge_residual === 'number' ? p.edge_residual : null,
       confidence: p.confidence || null,
-      // Price the pick could have been taken at (best book when stored, else -110)
-      odds: p.best_bet && (p.best_bet.side || '').toUpperCase() === p.recommendation && Number.isFinite(Number(p.best_bet.odds))
-        ? Number(p.best_bet.odds) : -110,
-      book: p.best_bet && (p.best_bet.side || '').toUpperCase() === p.recommendation ? (p.best_bet.bookmaker || null) : null,
+      // Price the pick could have been taken at (see pickPrice)
+      ...pickPrice(p),
       variant: variantOf(p),
       version: versionOf(p),
       // The first prediction ever shown for this game (before any line move or
@@ -139,6 +149,26 @@ export function eligibleRows(predictions, variant = 'edge', version = 'all') {
     });
   }
   return rows;
+}
+
+/**
+ * The price a pick is scored at: the best book when the record stored one for
+ * the pick's side, else the consensus price of that side at the stored line
+ * (record field `market`, from marketFeatureService.summarizeBooks), else -110.
+ * Unders are usually priced as favourites (median -115 on this season's
+ * picks), so flat -110 overstated the return by about three points of ROI.
+ */
+export function pickPrice(p) {
+  const rec = p.recommendation === 'OVER' || p.recommendation === 'UNDER' ? p.recommendation : null;
+  const bb = p.best_bet;
+  if (rec && bb && (bb.side || '').toUpperCase() === rec && Number.isFinite(Number(bb.odds)) && Number(bb.odds) !== 0) {
+    return { odds: Number(bb.odds), book: bb.bookmaker || null, price_source: 'best_bet' };
+  }
+  const side = rec === 'OVER' ? p.market?.over_odds : rec === 'UNDER' ? p.market?.under_odds : null;
+  if (Number.isFinite(Number(side)) && Number(side) !== 0) {
+    return { odds: Number(side), book: 'consensus', price_source: 'market' };
+  }
+  return { odds: -110, book: null, price_source: 'default' };
 }
 
 function firstShown(p, finalLine, finalProj) {
@@ -263,7 +293,7 @@ export function clvRows(predictions, variant = 'edge', version = 'all') {
   const rows = [];
   for (const p of predictions) {
     if (p.expired || p.dnp || !p.closing) continue;
-    if (variant !== 'all' && variantOf(p) !== variant) continue;
+    if (!inVariant(p, variant)) continue;
     if (!inVersion(p, version)) continue;
     const clv = closingLineValue(p);
     if (!clv) continue;
@@ -435,7 +465,7 @@ export function gradeEdgePredictions(predictions, { variant = 'edge', version = 
     }
   }
   // Still waiting on a result (the current model only)
-  const pending = predictions.filter(p => !p.evaluated && (variant === 'all' || variantOf(p) === variant) && inVersion(p, version));
+  const pending = predictions.filter(p => !p.evaluated && inVariant(p, variant) && inVersion(p, version));
   const pendingPicks = pending.filter(p => p.recommendation === 'OVER' || p.recommendation === 'UNDER');
   const nextTip = pending.map(p => p.next_game?.commence_time).filter(Boolean).sort()[0] || null;
 

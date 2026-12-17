@@ -15,7 +15,7 @@ import { getAllPredictions, normalizeGameDate } from './predictionTrackingServic
 import { getAllEventOdds, DFS_BOOKMAKERS } from './oddsEventCache.js';
 import { ensureSlatePredicted } from './batchPredictionCron.js';
 import { getTeamAbbrevFromFullName } from './teamMappingService.js';
-import { PICK_OVER, PICK_UNDER } from '../config/pickThresholds.js';
+import { PICK_OVER, PICK_UNDER, PICK_EDGE_MIN } from '../config/pickThresholds.js';
 
 export const THRESHOLDS = {
   // Pick thresholds shared with unifiedPredictionService (config/pickThresholds.js)
@@ -23,6 +23,9 @@ export const THRESHOLDS = {
   under_probability_max: PICK_UNDER,
   // Projection at least this far from the line (edge_residual is capped there)
   min_abs_edge_residual: 1.0,
+  // Market-anchored rows ('market' variant): the model's probability must beat
+  // the posted price's implied probability by this margin (0.02 = two points)
+  pick_edge_min: PICK_EDGE_MIN,
   window_hours: 36
 };
 
@@ -70,6 +73,9 @@ export function upcomingPredictions(oddsIndex = new Map(), now = Date.now(), win
 }
 
 function clearsThreshold(p) {
+  // Market-anchored rows: a pick is a margin over the price (pick_edge), so
+  // the record's recommendation is the whole test
+  if (p.model_variant === 'market') return p.recommendation === 'OVER' || p.recommendation === 'UNDER';
   const prob = Number(p.over_probability);
   const residual = Number(p.edge_residual);
   return (Number.isFinite(residual) && Math.abs(residual) >= THRESHOLDS.min_abs_edge_residual)
@@ -154,7 +160,7 @@ export async function selectBestBets({ now = Date.now() } = {}) {
   // One row per player/prop/game, keeping the newest
   const latest = new Map();
   for (const { record: p, tip } of upcoming) {
-    if (p.model_variant !== 'edge') continue;
+    if (p.model_variant !== 'edge' && p.model_variant !== 'market') continue;
     if (!Number.isFinite(Number(p.betting_line))) continue;
     const key = `${playerKey(p)}|${normalizeGameDate(p.next_game?.date)}`;
     const prev = latest.get(key);
@@ -166,8 +172,11 @@ export async function selectBestBets({ now = Date.now() } = {}) {
   // Probability first; picks held at the probability ceiling tie, so the
   // residual as a share of the line orders them.
   const relResidual = (r) => Math.abs(Number(r.edge_residual) || 0) / (Number(r.betting_line) || 1);
+  // Market-anchored rows rank by their margin over the price; edge rows by
+  // distance from 50 (picks tie at the ceiling, so the residual breaks ties)
+  const rank = (r) => (r.model_variant === 'market' ? (Number(r.pick_edge) || 0) * 100 : Math.abs(Number(r.over_probability) - 50));
   candidates.sort((a, b) =>
-    (Math.abs(b.record.over_probability - 50) - Math.abs(a.record.over_probability - 50))
+    (rank(b.record) - rank(a.record))
     || (relResidual(b.record) - relResidual(a.record)));
   const top = candidates.slice(0, MAX_ROWS);
 
@@ -207,6 +216,12 @@ export async function selectBestBets({ now = Date.now() } = {}) {
       projection: Number.isFinite(Number(p.predicted_value)) ? Math.round(Number(p.predicted_value) * 10) / 10 : null,
       model_value: Number.isFinite(Number(p.model_value)) ? Math.round(Number(p.model_value) * 10) / 10 : null,
       edge_residual: Number.isFinite(Number(p.edge_residual)) ? Math.round(Number(p.edge_residual) * 100) / 100 : null,
+      // Market-anchored fields: the market's own P(over) at the line, the
+      // pick's margin over its price (probability points) and that price
+      market_probability: Number.isFinite(Number(p.market_probability)) ? Number(p.market_probability) : null,
+      pick_edge: Number.isFinite(Number(p.pick_edge)) ? Math.round(Number(p.pick_edge) * 1000) / 10 : null,
+      pick_price: Number.isFinite(Number(p.pick_price)) ? Math.round(Number(p.pick_price) * 1000) / 10 : null,
+      model_variant: p.model_variant || null,
       confidence: p.confidence || null,
       caution: p.caution || null,
       best_price: bestPrice(entry, side, line),

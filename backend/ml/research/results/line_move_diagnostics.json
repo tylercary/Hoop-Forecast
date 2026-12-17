@@ -1,0 +1,324 @@
+{
+ "subgroup_logloss": {
+  "all priced": {
+   "n": 19015,
+   "share": 1.0,
+   "ll_p_hat": 0.69013,
+   "ll_p_mkt": 0.68965,
+   "diff_mean": 0.00047,
+   "diff_se": 0.00093,
+   "z (positive = p_hat worse)": 0.51,
+   "incremental_z_logit_p_hat": 1.22
+  },
+  "first-look rows": {
+   "n": 12907,
+   "share": 0.679,
+   "ll_p_hat": 0.69213,
+   "ll_p_mkt": 0.69114,
+   "diff_mean": 0.00098,
+   "diff_se": 0.00117,
+   "z (positive = p_hat worse)": 0.84,
+   "incremental_z_logit_p_hat": 0.83
+  },
+  "no first look": {
+   "n": 6108,
+   "share": 0.321,
+   "ll_p_hat": 0.6859,
+   "ll_p_mkt": 0.68651,
+   "diff_mean": -0.00061,
+   "diff_se": 0.00098,
+   "z (positive = p_hat worse)": -0.62,
+   "incremental_z_logit_p_hat": 1.58
+  },
+  "first look & moved": {
+   "n": 8111,
+   "share": 0.427,
+   "ll_p_hat": 0.69223,
+   "ll_p_mkt": 0.69101,
+   "diff_mean": 0.00123,
+   "diff_se": 0.0014,
+   "z (positive = p_hat worse)": 0.88,
+   "incremental_z_logit_p_hat": -0.13
+  },
+  "first look & |move|>=8%": {
+   "n": 4779,
+   "share": 0.251,
+   "ll_p_hat": 0.69151,
+   "ll_p_mkt": 0.68973,
+   "diff_mean": 0.00178,
+   "diff_se": 0.00165,
+   "z (positive = p_hat worse)": 1.08,
+   "incremental_z_logit_p_hat": -0.55
+  }
+ },
+ "concentration_v2": {
+  "k=0.02": {
+   "prop_type": [
+    {
+     "prop_type": "assists",
+     "n": "370",
+     "roi": "-0.0021"
+    },
+    {
+     "prop_type": "pa",
+     "n": "495",
+     "roi": "-0.0144"
+    },
+    {
+     "prop_type": "points",
+     "n": "425",
+     "roi": "-0.0345"
+    },
+    {
+     "prop_type": "pr",
+     "n": "296",
+     "roi": "-0.0747"
+    },
+    {
+     "prop_type": "pra",
+     "n": "425",
+     "roi": "0.0263"
+    },
+    {
+     "prop_type": "ra",
+     "n": "33",
+     "roi": "0.0153"
+    },
+    {
+     "prop_type": "rebounds",
+     "n": "87",
+     "roi": "0.2259"
+    },
+    {
+     "prop_type": "threes",
+     "n": "275",
+     "roi": "-0.1317"
+    }
+   ],
+   "line_bucket": [
+    {
+     "line_bucket": "10-14.5",
+     "n": "512",
+     "roi": "0.0452"
+    },
+    {
+     "line_bucket": "15-19.5",
+     "n": "343",
+     "roi": "0.0193"
+    },
+    {
+     "line_bucket": "20-24.5",
+     "n": "254",
+     "roi": "-0.1125"
+    },
+    {
+     "line_bucket": "25-29.5",
+     "n": "137",
+     "roi": "-0.1188"
+    },
+    {
+     "line_bucket": "3-5.5",
+     "n": "263",
+     "roi": "-0.0524"
+    },
+    {
+     "line_bucket": "30+",
+     "n": "92",
+     "roi": "0.0273"
+    },
+    {
+     "line_bucket": "6-9.5",
+     "n": "286",
+     "roi": "-0.0256"
+    },
+    {
+     "line_bucket": "<=2.5",
+     "n": "519",
+     "roi": "-0.0305"
+    }
+   ],
+   "side_lab": [
+    {
+     "side_lab": "over",
+     "n": "52",
+     "roi": "-0.4296"
+    },
+    {
+     "side_lab": "under",
+     "n": "2354",
+     "roi": "-0.0115"
+    }
+   ],
+   "book": [
+    {
+     "book": "dfs",
+     "n": "37",
+     "roi": "0.0303"
+    },
+    {
+     "book": "sportsbook",
+     "n": "2369",
+     "roi": "-0.0214"
+    }
+   ],
+   "plus_money": [
+    {
+     "plus_money": "False",
+     "n": "1755",
+     "roi": "-0.0234"
+    },
+    {
+     "plus_money": "True",
+     "n": "651",
+     "roi": "-0.0129"
+    }
+   ],
+   "has_first": [
+    {
+     "has_first": "False",
+     "n": "485",
+     "roi": "-0.0317"
+    },
+    {
+     "has_first": "True",
+     "n": "1921",
+     "roi": "-0.0178"
+    }
+   ]
+  },
+  "k=0.03": {
+   "prop_type": [
+    {
+     "prop_type": "assists",
+     "n": "204",
+     "roi": "0.0389"
+    },
+    {
+     "prop_type": "pa",
+     "n": "214",
+     "roi": "-0.0406"
+    },
+    {
+     "prop_type": "points",
+     "n": "196",
+     "roi": "-0.0614"
+    },
+    {
+     "prop_type": "pr",
+     "n": "114",
+     "roi": "0.0689"
+    },
+    {
+     "prop_type": "pra",
+     "n": "144",
+     "roi": "0.0962"
+    },
+    {
+     "prop_type": "ra",
+     "n": "13",
+     "roi": "-0.0284"
+    },
+    {
+     "prop_type": "rebounds",
+     "n": "31",
+     "roi": "0.239"
+    },
+    {
+     "prop_type": "threes",
+     "n": "147",
+     "roi": "-0.1441"
+    }
+   ],
+   "line_bucket": [
+    {
+     "line_bucket": "10-14.5",
+     "n": "243",
+     "roi": "0.1162"
+    },
+    {
+     "line_bucket": "15-19.5",
+     "n": "129",
+     "roi": "-0.0014"
+    },
+    {
+     "line_bucket": "20-24.5",
+     "n": "85",
+     "roi": "-0.0747"
+    },
+    {
+     "line_bucket": "25-29.5",
+     "n": "27",
+     "roi": "-0.1409"
+    },
+    {
+     "line_bucket": "3-5.5",
+     "n": "131",
+     "roi": "-0.0633"
+    },
+    {
+     "line_bucket": "30+",
+     "n": "17",
+     "roi": "-0.3296"
+    },
+    {
+     "line_bucket": "6-9.5",
+     "n": "146",
+     "roi": "-0.0216"
+    },
+    {
+     "line_bucket": "<=2.5",
+     "n": "285",
+     "roi": "-0.0213"
+    }
+   ],
+   "side_lab": [
+    {
+     "side_lab": "over",
+     "n": "21",
+     "roi": "-0.3703"
+    },
+    {
+     "side_lab": "under",
+     "n": "1042",
+     "roi": "0.0025"
+    }
+   ],
+   "book": [
+    {
+     "book": "dfs",
+     "n": "22",
+     "roi": "0.2023"
+    },
+    {
+     "book": "sportsbook",
+     "n": "1041",
+     "roi": "-0.0093"
+    }
+   ],
+   "plus_money": [
+    {
+     "plus_money": "False",
+     "n": "698",
+     "roi": "-0.0003"
+    },
+    {
+     "plus_money": "True",
+     "n": "365",
+     "roi": "-0.0138"
+    }
+   ],
+   "has_first": [
+    {
+     "has_first": "False",
+     "n": "233",
+     "roi": "-0.0464"
+    },
+    {
+     "has_first": "True",
+     "n": "830",
+     "roi": "0.0067"
+    }
+   ]
+  }
+ }
+}

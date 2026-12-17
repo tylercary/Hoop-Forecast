@@ -29,7 +29,9 @@ import { predictProps as mlPredictProps } from '../ml/mlPredictionService.js';
 import { buildMatchupFeatures, getMatchupEdge, resolveOpponentAbbrev } from './opponentMatchupService.js';
 import { opponentContext, ensureTeamGameStatsFresh } from './teamContextService.js';
 import { distinctLines, scoreBookEdges } from './bestBetService.js';
-import { pickFor, EARLY_SEASON_MIN_GAMES } from '../config/pickThresholds.js';
+import { pickFor, pickForPrice, PICK_EDGE_MIN, EARLY_SEASON_MIN_GAMES } from '../config/pickThresholds.js';
+import { buildAnchoredRow } from '../ml/anchoredRow.js';
+import { loadAnchoredModel, scoreAnchored } from '../ml/anchoredModel.js';
 import { MODEL_VERSION } from '../config/modelVersion.js';
 import { buildPickFactors } from './pickFactorsService.js';
 import { overProbabilityFromMap } from '../ml/probabilityMap.js';
@@ -758,8 +760,14 @@ export async function predictPropsFromGames(games, playerName, lines, nextGameIn
     const books = options.books?.[propType];
     if (books) altLines[propType] = distinctLines({ ...books, line: lines[propType] });
   }
-  const { predictions: rawPredictions, errors: modelErrors, features: mlFeatureVector, edge: edgeByProp = {} } =
-    await mlPredictProps(games, formatted, modelContext, lines, { markets: options.markets || {}, opponent: opponentCtx, risk, altLines });
+  // Context for the market-anchored pick model's rows (ml/anchoredRow.js)
+  const anchoredContext = {
+    playerName, night: gameDate, team: nextGameInfo?.team || null,
+    commenceTime: nextGameInfo?.commence_time || null, games, edgeContext: edgeContextRecord,
+    first: options.firstByProp || null, createdAt: null
+  };
+  const { predictions: rawPredictions, errors: modelErrors, features: mlFeatureVector, edge: edgeByProp = {}, anchored: anchoredByProp = {} } =
+    await mlPredictProps(games, formatted, modelContext, lines, { markets: options.markets || {}, opponent: opponentCtx, risk, altLines, anchored: anchoredContext });
 
   const results = {};
   for (const propType of propTypes) {
@@ -785,7 +793,7 @@ export async function predictPropsFromGames(games, playerName, lines, nextGameIn
         rawPrediction, features, propType, playerName, games, nextGameInfo, injuryData,
         matchupEdge, opponentAbbrev, mlFeatureVector, edge: edgeByProp[propType] || null,
         market: options.markets?.[propType] || null, edgeContext: edgeContextRecord,
-        books: options.books?.[propType] || null
+        books: options.books?.[propType] || null, anchored: anchoredByProp[propType] || null
       });
     } catch (error) {
       console.error(`[PIPELINE-${propTypeFormatted}] Prediction failed:`, error);
@@ -842,7 +850,7 @@ function seasonLabelFor(dateValue) {
  * cap confidence at Medium, never create a pick or flip a side. Returns the
  * adjusted verdict and a caution object (null when nothing applied).
  */
-function applyEarlySeasonGuard(ouResult, { games, propType, line, gameDate }) {
+export function applyEarlySeasonGuard(ouResult, { games, propType, line, gameDate, center = 50 }, verdict = edgeOverUnder) {
   if (!ouResult || !(line > 0)) return { ouResult, caution: null };
   const reasons = [];
   let factor = 1;
@@ -859,9 +867,14 @@ function applyEarlySeasonGuard(ouResult, { games, propType, line, gameDate }) {
   if (tooEarly && !reasons.includes('no_games_this_season')) reasons.push('few_games_this_season');
   if (!reasons.length) return { ouResult, caution: null };
 
+  // Shrink toward `center`: 50 for the edge model; for the market-anchored
+  // model the market's own probability, since the line already carries the
+  // role information this guard stands in for, and shrinking a price-relative
+  // verdict toward 50 would otherwise manufacture picks against favourites
   const rawProb = ouResult.overProbability;
-  const prob = Math.round((50 + (rawProb - 50) * factor) * 10) / 10;
-  const adjusted = edgeOverUnder(prob);
+  const c = Number.isFinite(Number(center)) ? Number(center) : 50;
+  const prob = Math.round((c + (rawProb - c) * factor) * 10) / 10;
+  const adjusted = verdict(prob);
   if (adjusted.confidence === 'High') adjusted.confidence = 'Medium';
   if (tooEarly) {
     adjusted.recommendation = null;
@@ -879,6 +892,52 @@ function applyEarlySeasonGuard(ouResult, { games, propType, line, gameDate }) {
       line_over_avg10: ratio != null ? Math.round(ratio * 100) / 100 : null
     }
   };
+}
+
+/**
+ * Over/under verdict for the market-anchored model. The probability is the
+ * model's P(over); the pick is the side whose probability beats the implied
+ * probability of its posted price by PICK_EDGE_MIN (config/pickThresholds.js),
+ * never the side merely far from 50: a 54% under priced at -125 (55.6%) is
+ * not a bet. Rows without a two-way price (pick'em sites) get no pick.
+ */
+export function anchoredOverUnder(overProbability, market) {
+  const prob = Math.max(1, Math.min(99, overProbability));
+  const pick = pickForPrice(prob, market);
+  const edgeStrength = Math.abs(prob - 50);
+  const confidence = pick.side ? (pick.edge >= 2 * PICK_EDGE_MIN ? 'Medium' : 'Low') : 'Low';
+  return {
+    overProbability: Math.round(prob * 10) / 10,
+    confidence,
+    recommendation: pick.side,
+    edgeStrength: Math.round(edgeStrength * 10) / 10,
+    matchupImpact: 0,
+    // Margin over the price, in probability (0.02 = two points), for the side
+    // picked or, with no pick, the better side; price is that side's implied
+    // probability with vig. Stored on the record as pick_edge / pick_price.
+    pick: { side: pick.side, edge: pick.edge, price: pick.price, edge_over: pick.edge_over, edge_under: pick.edge_under }
+  };
+}
+
+/** Standard normal quantile (Acklam's approximation, |error| < 1.2e-9). */
+function normalQuantile(p) {
+  if (!(p > 0 && p < 1)) return p <= 0 ? -Infinity : Infinity;
+  const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
+  const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
+  const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
+  const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+  const plow = 0.02425, phigh = 1 - plow;
+  let q, r;
+  if (p < plow) {
+    q = Math.sqrt(-2 * Math.log(p));
+    return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+  }
+  if (p > phigh) {
+    q = Math.sqrt(-2 * Math.log(1 - p));
+    return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+  }
+  q = p - 0.5; r = q * q;
+  return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
 }
 
 function edgeOverUnder(overProbability) {
@@ -900,7 +959,7 @@ function edgeOverUnder(overProbability) {
   };
 }
 
-function finalizePrediction({ rawPrediction, features, propType, playerName, games, nextGameInfo, injuryData, matchupEdge, opponentAbbrev, mlFeatureVector, edge = null, market = null, edgeContext = null, books = null }) {
+function finalizePrediction({ rawPrediction, features, propType, playerName, games, nextGameInfo, injuryData, matchupEdge, opponentAbbrev, mlFeatureVector, edge = null, market = null, edgeContext = null, books = null, anchored: anchoredIn = null }) {
   const statsForAnalysis = {
     overall_avg: features.seasonAvg,
     recent_3_avg: features.recentAvg3,
@@ -965,6 +1024,28 @@ function finalizePrediction({ rawPrediction, features, propType, playerName, gam
   const useEdge = hasLine && edge && Number.isFinite(edge.residual) && edge.probabilityMap;
   let ouResult;
   let edgeResidual = null;
+  // Market-anchored pick model: P(over) = f(market no-vig price, the player's
+  // averages against the line, availability). Normally scored by the Python
+  // bridge in the same process as the projections (ml/anchored_xgb_scoring.py)
+  // and handed in as `anchored`; a pure-JS logistic spec (ml/anchoredModel.js)
+  // is the alternative when ml/models/anchored_model.json is shipped instead.
+  // Either replaces the edge residual as the probability source, and the pick
+  // rule becomes margin over the price.
+  let anchored = hasLine && anchoredIn && Number.isFinite(anchoredIn.pOver) ? { pOver: anchoredIn.pOver, version: anchoredIn.version || null, row: anchoredIn.row || null } : null;
+  const anchoredSpec = !anchored && hasLine && mlFeatureVector ? loadAnchoredModel() : null;
+  if (anchoredSpec) {
+    try {
+      const row = buildAnchoredRow({
+        playerName, prop: propType, line: features.vegasLine, night: isoGameDate(nextGameInfo),
+        team: nextGameInfo?.team || null, featureVector: mlFeatureVector, market, edgeContext,
+        modelValue: rawPrediction, games, commenceTime: nextGameInfo?.commence_time || null
+      });
+      const pOver = scoreAnchored(anchoredSpec, row);
+      if (pOver != null) anchored = { pOver, version: anchoredSpec.version || null, row };
+    } catch (anchoredErr) {
+      console.warn('[Anchored] scoring failed, falling back:', anchoredErr.message);
+    }
+  }
   // Best bet across books: only the edge model can be scored at other lines.
   // The consensus-line verdict above stays the tracked prediction.
   let bookEdges = null;
@@ -973,7 +1054,16 @@ function finalizePrediction({ rawPrediction, features, propType, playerName, gam
     bookEdges = scoreBookEdges({ ...books, line: features.vegasLine }, residualByLine, edge.probabilityMap);
   }
 
-  if (useEdge) {
+  if (anchored) {
+    ouResult = anchoredOverUnder(anchored.pOver * 100, market);
+    // The projection shown is the line moved by the player's own spread to
+    // the point whose normal tail equals the stated probability, so the
+    // number and the verdict never disagree; capped like the edge residual.
+    const cap = Math.max(1, features.vegasLine * 0.15);
+    const shift = sigma * normalQuantile(Math.min(0.99, Math.max(0.01, anchored.pOver)));
+    finalPredictedValue = features.vegasLine + Math.max(-cap, Math.min(cap, shift));
+    if (useEdge) edgeResidual = Math.max(-cap, Math.min(cap, edge.residual)); // kept on the record for comparison only
+  } else if (useEdge) {
     // Edge model: trained on evaluated history to predict actual - line, with
     // its own fitted map from residual to P(over). The projection is the line
     // plus that residual (capped), and the probability comes from the map,
@@ -997,10 +1087,12 @@ function finalizePrediction({ rawPrediction, features, propType, playerName, gam
   }
 
   // Season-start and role-change caution (see applyEarlySeasonGuard)
+  const marketCenter = anchored && market && Number.isFinite(Number(market.over_prob_novig)) ? Number(market.over_prob_novig) * 100 : 50;
   const guarded = applyEarlySeasonGuard(ouResult, {
     games, propType, line: features.vegasLine,
-    gameDate: nextGameInfo?.commence_time || nextGameInfo?.date || null
-  });
+    gameDate: nextGameInfo?.commence_time || nextGameInfo?.date || null,
+    center: marketCenter
+  }, anchored ? (p) => anchoredOverUnder(p, market) : edgeOverUnder);
   ouResult = guarded.ouResult;
   const caution = guarded.caution;
 
@@ -1037,7 +1129,7 @@ function finalizePrediction({ rawPrediction, features, propType, playerName, gam
     factors = buildPickFactors({
       propType, line: features.vegasLine, games, values: games.map(g => getPropValue(g, propType)), features,
       edgeContext, injuryData, playerName, caution, modelValue: rawPrediction,
-      edgeResidual: useEdge ? edgeResidual : null, opponent: opponentAbbrev, nextGameInfo
+      edgeResidual: !anchored && useEdge ? edgeResidual : null, opponent: opponentAbbrev, nextGameInfo
     });
   } catch (factorErr) {
     console.warn('[Factors] Could not build pick factors:', factorErr.message);
@@ -1051,8 +1143,16 @@ function finalizePrediction({ rawPrediction, features, propType, playerName, gam
     pre_anchor_value: Math.round(preAnchorValue * 10) / 10,
     anchor_weight: useEdge ? null : calibration.anchor_weight,
     edge_residual: edgeResidual != null ? Math.round(edgeResidual * 100) / 100 : null,
-    model_variant: useEdge ? 'edge' : 'anchored',
+    // 'market': market-anchored model; 'edge': residual model; 'anchored': the
+    // line-anchored fallback when neither model could score the row
+    model_variant: anchored ? 'market' : useEdge ? 'edge' : 'anchored',
     model_version: MODEL_VERSION,
+    anchored_version: anchored ? anchored.version : null,
+    // The market's own no-vig P(over) at the line and the pick's margin over
+    // its price (probability; null without a two-way price)
+    market_probability: market && Number.isFinite(Number(market.over_prob_novig)) ? Math.round(Number(market.over_prob_novig) * 1000) / 10 : null,
+    pick_edge: ouResult.pick?.edge ?? null,
+    pick_price: ouResult.pick?.price ?? null,
     caution,
     factors,
     analysis,

@@ -35,6 +35,52 @@ export const PICK_UNDER = readThreshold('PICK_UNDER_THRESHOLD', 46, 5, 50);
 //   EARLY_SEASON_MIN_GAMES  default 5
 export const EARLY_SEASON_MIN_GAMES = readThreshold('EARLY_SEASON_MIN_GAMES', 5, 0, 30);
 
+/**
+ * Pick rule against the price. A side is a pick only when the model's
+ * probability for it beats the implied probability of the price the books
+ * post for that side by at least PICK_EDGE_MIN (a probability, so 0.02 is two
+ * points: a 54% under against an under priced at -110, which needs 52.4%).
+ * Measured against the price, not against 50: unders are usually priced as
+ * favourites, so a 53% under at -120 (54.5% break-even) is not a bet.
+ *   PICK_EDGE_MIN  default 0.02, Railway variable
+ *
+ * @param {number} overProbability  model P(over) in percent (0-100)
+ * @param {object|null} market      marketFeatureService.summarizeBooks output
+ *                                  ({ over_odds, under_odds } American, consensus at the line)
+ * @param {number} [minEdge]
+ * @returns {{ side: 'OVER'|'UNDER'|null, edge: number|null, price: number|null,
+ *             edge_over: number|null, edge_under: number|null }}
+ *   edge is the picked side's margin over its price (or the best side's margin
+ *   when there is no pick); price is that side's implied probability with vig
+ */
+export const PICK_EDGE_MIN = readThreshold('PICK_EDGE_MIN', 0.02, 0, 0.5);
+
+function impliedProb(odds) {
+  const o = Number(odds);
+  if (!Number.isFinite(o) || o === 0) return null;
+  return o < 0 ? -o / (-o + 100) : 100 / (o + 100);
+}
+
+export function pickForPrice(overProbability, market, minEdge = PICK_EDGE_MIN) {
+  const none = { side: null, edge: null, price: null, edge_over: null, edge_under: null };
+  const p = Number(overProbability) / 100;
+  if (!Number.isFinite(p) || p <= 0 || p >= 1) return none;
+  const priceOver = impliedProb(market?.over_odds);
+  const priceUnder = impliedProb(market?.under_odds);
+  if (priceOver == null || priceUnder == null) return none; // DFS-only lines carry no two-way price
+  const edgeOver = p - priceOver;
+  const edgeUnder = (1 - p) - priceUnder;
+  const r = (x) => Math.round(x * 10000) / 10000;
+  if (edgeOver >= minEdge && edgeOver >= edgeUnder) {
+    return { side: 'OVER', edge: r(edgeOver), price: r(priceOver), edge_over: r(edgeOver), edge_under: r(edgeUnder) };
+  }
+  if (edgeUnder >= minEdge) {
+    return { side: 'UNDER', edge: r(edgeUnder), price: r(priceUnder), edge_over: r(edgeOver), edge_under: r(edgeUnder) };
+  }
+  const bestOver = edgeOver >= edgeUnder;
+  return { side: null, edge: r(bestOver ? edgeOver : edgeUnder), price: r(bestOver ? priceOver : priceUnder), edge_over: r(edgeOver), edge_under: r(edgeUnder) };
+}
+
 /** OVER / UNDER / null for a calibrated over probability (0-100). */
 export function pickFor(overProbability) {
   if (!Number.isFinite(overProbability)) return null;

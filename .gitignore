@@ -84,3 +84,10 @@ backend/data/edge_recalibration.*
 *.sqlite-shm
 *.sqlite-wal
 backend/data/team_game_stats.json
+
+# research datasets built from the prediction export (build_dataset.py)
+backend/data/research/
+
+# research walk-forward prediction pickles (hundreds of MB; the JSON summaries are kept)
+backend/ml/research/results/*_preds.pkl
+backend/ml/research/**/__pycache__/

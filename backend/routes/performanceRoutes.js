@@ -108,7 +108,7 @@ router.get('/export', (req, res) => {
  * version=all mixes every version; version=<stamp> grades that one.
  */
 const EDGE_GRADING_TTL_MS = 10 * 60 * 1000;
-const EDGE_VARIANTS = new Set(['edge', 'anchored', 'legacy', 'all']);
+const EDGE_VARIANTS = new Set(['edge', 'market', 'anchored', 'legacy', 'all']);
 const edgeGradingCache = new Map(); // variant|version -> { at, summary }
 
 router.get('/edge', (req, res) => {
