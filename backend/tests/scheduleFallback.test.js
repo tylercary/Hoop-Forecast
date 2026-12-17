@@ -29,3 +29,28 @@ test('a recent ESPN scoreboard is reused, an old one is not', () => {
   assert.equal(staleScoreboard({ games, fetchedAt: now - STALE_SCOREBOARD_MAX_MS - 1 }, now), null);
   assert.equal(staleScoreboard(null, now), null);
 });
+
+import { gameDetailFromOddsEvent, oddsBlockFromGameOdds } from '../services/scheduleFallbackService.js';
+
+test('game detail from an odds event carries the detail route shape, consensus odds and injuries', () => {
+  const gameOdds = {
+    spread: { all_bookmakers: [{ home_spread: -3.5, home_odds: -110, away_odds: -110 }, { home_spread: -4, home_odds: -105, away_odds: -115 }, { home_spread: -3.5, home_odds: -112, away_odds: -108 }] },
+    totals: { all_bookmakers: [{ line: 228.5 }, { line: 229.5 }] },
+    moneyline: { all_bookmakers: [{ home_odds: -160, away_odds: 140 }] }
+  };
+  const injuries = { playerTeamInjuries: [{ playerName: 'A. Guard', structuredStatus: 'out', reason: 'Knee' }], opponentInjuries: [] };
+  const g = gameDetailFromOddsEvent(events[0], { gameOdds, matchupInjuries: injuries }, now);
+  assert.equal(g.status, 'scheduled');
+  assert.equal(g.homeTeam.abbreviation, 'LAL');
+  assert.deepEqual(g.boxScore, { homeTeam: null, awayTeam: null });
+  assert.equal(g.odds.spread, -3.5);
+  assert.equal(g.odds.overUnder, 229);
+  assert.equal(g.odds.homeMoneyLine, -160);
+  assert.equal(g.odds.details, 'LAL -3.5');
+  assert.equal(g.injuries.LAL[0].name, 'A. Guard');
+  assert.equal(g.injuries.LAL[0].status, 'out');
+  assert.deepEqual(g.injuries.BOS, []);
+  assert.equal(g.leaders && Object.keys(g.leaders).length, 0);
+  assert.equal(oddsBlockFromGameOdds(null, 'LAL'), null);
+  assert.equal(oddsBlockFromGameOdds({ spread: { all_bookmakers: [] } }, 'LAL'), null);
+});

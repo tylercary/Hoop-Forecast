@@ -71,3 +71,67 @@ export function staleScoreboard(lastGood, now = Date.now()) {
   if (now - lastGood.fetchedAt > STALE_SCOREBOARD_MAX_MS) return null;
   return lastGood.games.map(g => ({ ...g, source: 'espn_stale' }));
 }
+
+function median(values) {
+  const v = values.map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const mid = Math.floor(v.length / 2);
+  return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+}
+
+/** The ESPN-style `odds` block from a getGameOdds result (consensus = median across books), or null. */
+export function oddsBlockFromGameOdds(gameOdds, homeAbbrev) {
+  if (!gameOdds) return null;
+  const spread = median((gameOdds.spread?.all_bookmakers || []).map(b => b.home_spread));
+  const total = median((gameOdds.totals?.all_bookmakers || []).map(b => b.line));
+  const homeMl = median((gameOdds.moneyline?.all_bookmakers || []).map(b => b.home_odds));
+  const awayMl = median((gameOdds.moneyline?.all_bookmakers || []).map(b => b.away_odds));
+  if (spread == null && total == null && homeMl == null) return null;
+  const details = spread == null ? '' : spread === 0 ? 'PK' : `${homeAbbrev} ${spread > 0 ? '+' : ''}${spread}`;
+  return {
+    provider: 'Consensus',
+    details,
+    spread: spread ?? 0,
+    overUnder: total ?? 0,
+    homeSpreadOdds: median((gameOdds.spread?.all_bookmakers || []).map(b => b.home_odds)) ?? 0,
+    awaySpreadOdds: median((gameOdds.spread?.all_bookmakers || []).map(b => b.away_odds)) ?? 0,
+    homeMoneyLine: homeMl ?? 0,
+    awayMoneyLine: awayMl ?? 0
+  };
+}
+
+/** Injury lists ({ playerTeamInjuries, opponentInjuries } from injuryService) in the detail route's shape, by team. */
+export function injuriesByTeam(matchupInjuries, homeAbbrev, awayAbbrev) {
+  const map = (list) => (Array.isArray(list) ? list : []).map(inj => ({
+    name: inj.playerName || inj.name || '',
+    id: inj.playerId || inj.id || '',
+    position: inj.position || '',
+    status: inj.status || inj.structuredStatus || '',
+    description: inj.reason || inj.description || '',
+    detail: inj.detail || ''
+  }));
+  if (!matchupInjuries) return {};
+  return { [homeAbbrev]: map(matchupInjuries.playerTeamInjuries), [awayAbbrev]: map(matchupInjuries.opponentInjuries) };
+}
+
+/**
+ * Game detail (GET /api/games/:id shape) from an Odds API event when ESPN is
+ * unreachable: header, consensus odds and injuries; no box score, team stats,
+ * leaders or article (those only exist at ESPN).
+ */
+export function gameDetailFromOddsEvent(event, { gameOdds = null, matchupInjuries = null } = {}, now = Date.now()) {
+  const [card] = gamesFromOddsEvents([event], now);
+  if (!card) return null;
+  const home = card.homeTeam.abbreviation;
+  const away = card.awayTeam.abbreviation;
+  return {
+    ...card,
+    boxScore: { homeTeam: null, awayTeam: null },
+    teamStats: {},
+    injuries: injuriesByTeam(matchupInjuries, home, away),
+    predictor: null,
+    odds: oddsBlockFromGameOdds(gameOdds, home),
+    leaders: {},
+    article: null
+  };
+}

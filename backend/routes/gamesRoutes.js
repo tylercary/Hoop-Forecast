@@ -6,7 +6,9 @@ import { getGameOdds } from '../services/oddsService.js';
 import { predictGameOutcome } from '../services/gameOutcomePredictionService.js';
 import { storeGamePrediction } from '../services/gamePredictionTrackingService.js';
 import { getUpcomingEvents } from '../services/oddsEventCache.js';
-import { gamesFromOddsEvents, staleScoreboard } from '../services/scheduleFallbackService.js';
+import { gamesFromOddsEvents, staleScoreboard, gameDetailFromOddsEvent, STALE_SCOREBOARD_MAX_MS } from '../services/scheduleFallbackService.js';
+import { getMatchupInjuries } from '../services/injuryService.js';
+import { getTeamAbbrevFromFullName } from '../services/teamMappingService.js';
 
 const router = express.Router();
 
@@ -14,6 +16,12 @@ const scoreboardCache = new NodeCache({ stdTTL: 30, useClones: false });
 // The last scoreboard ESPN answered with, served (marked stale) when ESPN
 // fails; see services/scheduleFallbackService.js
 let lastGoodScoreboard = null;
+// Last good detail per game id (same purpose), and the odds event behind an id
+const lastGoodDetail = new Map();
+async function oddsEventById(gameId) {
+  const events = await getUpcomingEvents();
+  return (events || []).find(e => String(e.id) === String(gameId)) || null;
+}
 const gameDetailCache = new NodeCache({ stdTTL: 30, useClones: false });
 
 // ESPN_SITE_API_BASE overrides the host (tests point it at a dead port to exercise the fallbacks)
@@ -118,8 +126,8 @@ router.get('/today', async (req, res) => {
  * GET /api/games/:gameId
  */
 router.get('/:gameId', async (req, res) => {
+  const { gameId } = req.params;
   try {
-    const { gameId } = req.params;
     const cached = gameDetailCache.get(gameId);
     if (cached) return res.json(cached);
 
@@ -316,9 +324,34 @@ router.get('/:gameId', async (req, res) => {
     };
 
     gameDetailCache.set(gameId, game);
+    lastGoodDetail.set(gameId, { game, fetchedAt: Date.now() });
     res.json(game);
   } catch (err) {
-    console.error('[Games] Game detail fetch failed:', err.message);
+    console.error('[Games] Game detail fetch failed:', err.response?.status || '', err.message);
+    // ESPN unreachable (see /today): the last good detail, else the odds event
+    // behind this id with consensus odds and the injury report
+    const stale = lastGoodDetail.get(gameId);
+    if (stale && Date.now() - stale.fetchedAt <= STALE_SCOREBOARD_MAX_MS) return res.json({ ...stale.game, source: 'espn_stale' });
+    try {
+      const event = await oddsEventById(gameId);
+      if (event) {
+        const [gameOdds, matchupInjuries] = await Promise.all([
+          getGameOdds(event.home_team, event.away_team).catch(() => null),
+          (async () => {
+            const home = getTeamAbbrevFromFullName(event.home_team);
+            const away = getTeamAbbrevFromFullName(event.away_team);
+            return home && away ? getMatchupInjuries(home, away, event.id).catch(() => null) : null;
+          })()
+        ]);
+        const game = gameDetailFromOddsEvent(event, { gameOdds, matchupInjuries });
+        if (game) {
+          gameDetailCache.set(gameId, game);
+          return res.json(game);
+        }
+      }
+    } catch (fallbackErr) {
+      console.error('[Games] Odds event detail fallback failed:', fallbackErr.message);
+    }
     res.status(500).json({ error: 'Failed to fetch game details' });
   }
 });
@@ -331,22 +364,34 @@ router.get('/:gameId/matchup', async (req, res) => {
   try {
     const { gameId } = req.params;
 
-    // First get the game info to know the teams
-    const { data } = await axios.get(`${ESPN_BASE}/summary`, {
-      params: { event: gameId },
-      headers: ESPN_HEADERS,
-      timeout: 10000
-    });
-
-    const event = data.header?.competitions?.[0];
-    const competitors = event?.competitors || [];
-    const home = competitors.find(c => c.homeAway === 'home');
-    const away = competitors.find(c => c.homeAway === 'away');
-
-    const homeAbbrev = mapEspnToNbaAbbrev(home?.team?.abbreviation);
-    const awayAbbrev = mapEspnToNbaAbbrev(away?.team?.abbreviation);
-    const homeFullName = home?.team?.displayName || '';
-    const awayFullName = away?.team?.displayName || '';
+    // First get the game info to know the teams: ESPN, else the odds event
+    // behind the id (the games list is built from those when ESPN is down)
+    let event = null;
+    let homeAbbrev, awayAbbrev, homeFullName, awayFullName;
+    try {
+      const { data } = await axios.get(`${ESPN_BASE}/summary`, {
+        params: { event: gameId },
+        headers: ESPN_HEADERS,
+        timeout: 10000
+      });
+      event = data.header?.competitions?.[0];
+      const competitors = event?.competitors || [];
+      const home = competitors.find(c => c.homeAway === 'home');
+      const away = competitors.find(c => c.homeAway === 'away');
+      homeAbbrev = mapEspnToNbaAbbrev(home?.team?.abbreviation);
+      awayAbbrev = mapEspnToNbaAbbrev(away?.team?.abbreviation);
+      homeFullName = home?.team?.displayName || '';
+      awayFullName = away?.team?.displayName || '';
+    } catch (espnErr) {
+      const oddsEvent = await oddsEventById(gameId);
+      if (!oddsEvent) throw espnErr;
+      homeFullName = oddsEvent.home_team;
+      awayFullName = oddsEvent.away_team;
+      homeAbbrev = getTeamAbbrevFromFullName(homeFullName);
+      awayAbbrev = getTeamAbbrevFromFullName(awayFullName);
+      const tip = new Date(oddsEvent.commence_time).getTime();
+      event = { status: { type: { name: Number.isFinite(tip) && tip > Date.now() ? 'STATUS_SCHEDULED' : 'STATUS_IN_PROGRESS' } }, date: oddsEvent.commence_time };
+    }
 
     // Fetch odds first (sequential so prediction can use Vegas data)
     const odds = await getGameOdds(homeFullName, awayFullName);
