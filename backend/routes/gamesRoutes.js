@@ -5,13 +5,19 @@ import { mapEspnToNbaAbbrev } from '../services/nbaApiService.js';
 import { getGameOdds } from '../services/oddsService.js';
 import { predictGameOutcome } from '../services/gameOutcomePredictionService.js';
 import { storeGamePrediction } from '../services/gamePredictionTrackingService.js';
+import { getUpcomingEvents } from '../services/oddsEventCache.js';
+import { gamesFromOddsEvents, staleScoreboard } from '../services/scheduleFallbackService.js';
 
 const router = express.Router();
 
 const scoreboardCache = new NodeCache({ stdTTL: 30, useClones: false });
+// The last scoreboard ESPN answered with, served (marked stale) when ESPN
+// fails; see services/scheduleFallbackService.js
+let lastGoodScoreboard = null;
 const gameDetailCache = new NodeCache({ stdTTL: 30, useClones: false });
 
-const ESPN_BASE = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
+// ESPN_SITE_API_BASE overrides the host (tests point it at a dead port to exercise the fallbacks)
+const ESPN_BASE = process.env.ESPN_SITE_API_BASE || 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
 const ESPN_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
   'Accept': 'application/json'
@@ -86,9 +92,24 @@ router.get('/today', async (req, res) => {
       });
 
     scoreboardCache.set('today', games);
+    lastGoodScoreboard = { games, fetchedAt: Date.now() };
     res.json(games);
   } catch (err) {
-    console.error('[Games] Scoreboard fetch failed:', err.message);
+    // ESPN is unreachable from production at times (while it answers from
+    // elsewhere). Fall back to the last good scoreboard, then to the Odds API
+    // slate the server already holds, so the games page still renders.
+    console.error('[Games] Scoreboard fetch failed:', err.response?.status || '', err.message);
+    const stale = staleScoreboard(lastGoodScoreboard);
+    if (stale) return res.json(stale);
+    try {
+      const games = gamesFromOddsEvents(await getUpcomingEvents());
+      if (games.length) {
+        scoreboardCache.set('today', games);
+        return res.json(games);
+      }
+    } catch (fallbackErr) {
+      console.error('[Games] Odds slate fallback failed:', fallbackErr.message);
+    }
     res.status(500).json({ error: 'Failed to fetch games' });
   }
 });
