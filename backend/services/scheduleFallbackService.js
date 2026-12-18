@@ -65,6 +65,28 @@ export function gamesFromOddsEvents(events, now = Date.now()) {
     .sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || a.startTime.localeCompare(b.startTime));
 }
 
+/** Calendar date of a timestamp in US Eastern time (the NBA's game day), as YYYY-MM-DD. */
+export function easternGameDay(ms) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+}
+
+/**
+ * The events on today's game day (Eastern), as ESPN's scoreboard would list
+ * them. The odds slate spans ~36 hours, so without this tomorrow's games show
+ * under today. When nothing is left today, the next game day's events.
+ */
+export function todaysOddsEvents(events, now = Date.now()) {
+  const dated = (Array.isArray(events) ? events : [])
+    .map(e => ({ e, tip: new Date(e?.commence_time).getTime() }))
+    .filter(x => Number.isFinite(x.tip));
+  if (!dated.length) return [];
+  const today = easternGameDay(now);
+  const todays = dated.filter(x => easternGameDay(x.tip) === today);
+  if (todays.length) return todays.map(x => x.e);
+  const nextDay = easternGameDay(Math.min(...dated.filter(x => x.tip > now).map(x => x.tip)));
+  return dated.filter(x => easternGameDay(x.tip) === nextDay).map(x => x.e);
+}
+
 /** The last good scoreboard when it is younger than STALE_SCOREBOARD_MAX_MS, else null. */
 export function staleScoreboard(lastGood, now = Date.now()) {
   if (!lastGood || !Array.isArray(lastGood.games) || !Number.isFinite(lastGood.fetchedAt)) return null;

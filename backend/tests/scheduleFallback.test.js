@@ -54,3 +54,20 @@ test('game detail from an odds event carries the detail route shape, consensus o
   assert.equal(oddsBlockFromGameOdds(null, 'LAL'), null);
   assert.equal(oddsBlockFromGameOdds({ spread: { all_bookmakers: [] } }, 'LAL'), null);
 });
+
+import { todaysOddsEvents, easternGameDay } from '../services/scheduleFallbackService.js';
+
+test("today's odds events keep only the current Eastern game day, else the next one", () => {
+  // 2026-12-18T00:10Z is the evening of Dec 17 in New York; 2026-12-19T00:10Z is Dec 18
+  const tonight = { id: 'a', commence_time: '2026-12-18T00:10:00Z', home_team: 'X', away_team: 'Y' };
+  const lateTonight = { id: 'b', commence_time: '2026-12-18T03:10:00Z', home_team: 'X', away_team: 'Y' };
+  const tomorrow = { id: 'c', commence_time: '2026-12-19T00:10:00Z', home_team: 'X', away_team: 'Y' };
+  const at = Date.parse('2026-12-17T23:00:00Z');
+  assert.equal(easternGameDay(at), '2026-12-17');
+  assert.deepEqual(todaysOddsEvents([tomorrow, lateTonight, tonight], at).map(e => e.id), ['b', 'a']);
+  // After the last game of the day has started, today's games still list (they are in progress/final)
+  assert.deepEqual(todaysOddsEvents([tomorrow, lateTonight, tonight], Date.parse('2026-12-18T04:00:00Z')).map(e => e.id), ['b', 'a']);
+  // A quiet day falls through to the next game day
+  assert.deepEqual(todaysOddsEvents([tomorrow], at).map(e => e.id), ['c']);
+  assert.deepEqual(todaysOddsEvents([], at), []);
+});

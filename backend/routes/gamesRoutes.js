@@ -6,7 +6,7 @@ import { getGameOdds } from '../services/oddsService.js';
 import { predictGameOutcome } from '../services/gameOutcomePredictionService.js';
 import { storeGamePrediction } from '../services/gamePredictionTrackingService.js';
 import { getUpcomingEvents } from '../services/oddsEventCache.js';
-import { gamesFromOddsEvents, staleScoreboard, gameDetailFromOddsEvent, STALE_SCOREBOARD_MAX_MS } from '../services/scheduleFallbackService.js';
+import { gamesFromOddsEvents, todaysOddsEvents, staleScoreboard, gameDetailFromOddsEvent, STALE_SCOREBOARD_MAX_MS } from '../services/scheduleFallbackService.js';
 import { getMatchupInjuries } from '../services/injuryService.js';
 import { getTeamAbbrevFromFullName } from '../services/teamMappingService.js';
 
@@ -110,7 +110,7 @@ router.get('/today', async (req, res) => {
     const stale = staleScoreboard(lastGoodScoreboard);
     if (stale) return res.json(stale);
     try {
-      const games = gamesFromOddsEvents(await getUpcomingEvents());
+      const games = gamesFromOddsEvents(todaysOddsEvents(await getUpcomingEvents()));
       if (games.length) {
         scoreboardCache.set('today', games);
         return res.json(games);
