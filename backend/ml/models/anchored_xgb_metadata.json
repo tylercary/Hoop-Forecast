@@ -1,5 +1,5 @@
 {
- "version": "2026-12-16-anchored-xgb-C",
+ "version": "2026-12-21-anchored-xgb-C",
  "candidate": "anchored_xgb",
  "variant": "C",
  "feature_names": [
@@ -78,48 +78,50 @@
   "nthread": 2,
   "seed": 7
  },
- "rounds": 266,
+ "rounds": 278,
  "train": {
-  "n_rows": 69148,
-  "n_live": 39451,
+  "n_rows": 73578,
+  "n_live": 43881,
   "nights": [
    "2026-03-11",
-   "2026-12-16"
+   "2026-12-21"
   ],
   "live_nights": [
    "2026-10-20",
-   "2026-12-16"
+   "2026-12-21"
   ]
  },
  "inner_validation": {
-  "best_iteration": 265,
-  "best_val_logloss": 0.6895849753261448,
-  "val_logloss_margin_only": 0.6903504446856779,
-  "n_val_rows": 14407,
-  "n_val_nights": 21
+  "best_iteration": 277,
+  "best_val_logloss": 0.6898454866574746,
+  "val_logloss_margin_only": 0.690585901878328,
+  "n_val_rows": 15144,
+  "n_val_nights": 22
  },
  "gain": {
-  "gap_season": 11.4797,
-  "gap_avg10": 11.272,
-  "gap_minutes_rate": 10.9365,
-  "days_since_last_played": 10.6612,
-  "mkt_gap_mean": 9.8478,
-  "share_cur_season_10": 9.3262,
-  "season_games_played": 9.2744,
-  "gap_avg5": 9.1304,
-  "games_missed_since_last_played": 8.8969,
-  "logit_p_mkt": 8.435,
-  "line": 8.1103,
-  "gap_model": 7.7665,
-  "gap_avg3": 7.6849,
-  "pinnacle_gap": 7.4169,
-  "first_gap": 7.0439,
-  "gap_cur_season": 6.451,
-  "returner_flag": 5.9867,
-  "prop_ra": 5.2144,
-  "prop_rebounds": 4.7884,
-  "prop_assists": 4.7378
+  "gap_avg10": 15.824,
+  "gap_season": 14.4791,
+  "gap_avg5": 13.9293,
+  "gap_minutes_rate": 13.6762,
+  "days_since_last_played": 11.9301,
+  "season_games_played": 10.8046,
+  "logit_p_mkt": 9.9567,
+  "gap_avg3": 9.9242,
+  "share_cur_season_10": 9.7243,
+  "games_missed_since_last_played": 9.2854,
+  "pinnacle_gap": 8.6461,
+  "gap_cur_season": 8.2123,
+  "mkt_gap_mean": 8.0577,
+  "first_gap": 7.6654,
+  "gap_model": 6.9295,
+  "line": 6.824,
+  "prop_rebounds": 6.7854,
+  "returner_flag": 6.0445,
+  "prop_pra": 5.5715,
+  "prop_ra": 4.6063,
+  "prop_threes": 3.9113,
+  "zero_heavy": 3.8101
  },
- "dataset_mtime": "2026-12-16T17:04:21",
+ "dataset_mtime": "2026-12-21T21:39:18",
  "xgboost_version": "3.2.0"
 }
