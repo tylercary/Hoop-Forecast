@@ -1,5 +1,5 @@
 {
- "version": "2026-12-16-anchored-xgb-C",
+ "version": "2026-12-28-anchored-xgb-C",
  "candidate": "anchored_xgb",
  "variant": "C",
  "feature_names": [
@@ -78,48 +78,47 @@
   "nthread": 2,
   "seed": 7
  },
- "rounds": 266,
+ "rounds": 150,
  "train": {
-  "n_rows": 69148,
-  "n_live": 39451,
+  "n_rows": 79225,
+  "n_live": 49528,
   "nights": [
    "2026-03-11",
-   "2026-12-16"
+   "2026-12-28"
   ],
   "live_nights": [
    "2026-10-20",
-   "2026-12-16"
+   "2026-12-28"
   ]
  },
  "inner_validation": {
-  "best_iteration": 265,
-  "best_val_logloss": 0.6895849753261448,
-  "val_logloss_margin_only": 0.6903504446856779,
-  "n_val_rows": 14407,
-  "n_val_nights": 21
+  "best_iteration": 89,
+  "best_val_logloss": 0.6887695029521183,
+  "val_logloss_margin_only": 0.6895059880817175,
+  "n_val_rows": 16332,
+  "n_val_nights": 23
  },
  "gain": {
-  "gap_season": 11.4797,
-  "gap_avg10": 11.272,
-  "gap_minutes_rate": 10.9365,
-  "days_since_last_played": 10.6612,
-  "mkt_gap_mean": 9.8478,
-  "share_cur_season_10": 9.3262,
-  "season_games_played": 9.2744,
-  "gap_avg5": 9.1304,
-  "games_missed_since_last_played": 8.8969,
-  "logit_p_mkt": 8.435,
-  "line": 8.1103,
-  "gap_model": 7.7665,
-  "gap_avg3": 7.6849,
-  "pinnacle_gap": 7.4169,
-  "first_gap": 7.0439,
-  "gap_cur_season": 6.451,
-  "returner_flag": 5.9867,
-  "prop_ra": 5.2144,
-  "prop_rebounds": 4.7884,
-  "prop_assists": 4.7378
+  "gap_minutes_rate": 18.2298,
+  "gap_season": 17.0077,
+  "gap_avg10": 16.7314,
+  "gap_avg5": 15.9528,
+  "days_since_last_played": 14.4385,
+  "first_gap": 13.0115,
+  "season_games_played": 12.4816,
+  "gap_avg3": 12.1532,
+  "logit_p_mkt": 11.7662,
+  "share_cur_season_10": 11.5161,
+  "gap_model": 11.2538,
+  "games_missed_since_last_played": 10.4207,
+  "gap_cur_season": 9.6533,
+  "prop_assists": 9.0491,
+  "pinnacle_gap": 8.8709,
+  "line": 8.3744,
+  "mkt_gap_mean": 8.0022,
+  "returner_flag": 7.7154,
+  "prop_rebounds": 4.8414
  },
- "dataset_mtime": "2026-12-16T17:04:21",
+ "dataset_mtime": "2026-12-28T23:19:15",
  "xgboost_version": "3.2.0"
 }
